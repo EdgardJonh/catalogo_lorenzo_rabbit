@@ -1,11 +1,6 @@
 "use client";
-import { Luckiest_Guy } from "next/font/google";
+import { luckiestGuy } from "../fonts";
 import { FaSeedling, FaBaby, FaPaw } from "react-icons/fa";
-
-const luckiestGuy = Luckiest_Guy({
-  subsets: ["latin"],
-  weight: "400",
-});
 
 type SeccionCatalogo = "todos" | "reproductores" | "nueva-camada" | "otros";
 

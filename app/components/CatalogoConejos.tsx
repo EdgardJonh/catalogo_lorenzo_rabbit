@@ -2,7 +2,7 @@
 import { useState, useMemo, useEffect } from "react";
 import ConejoCard from "./ConejoCard";
 import Image from "next/image";
-import { Luckiest_Guy, Roboto } from "next/font/google";
+import { luckiestGuy, roboto } from "../fonts";
 import VisitUs from "./VisitUs";
 import styles  from "../styles/home.module.css";
 // import Festividad from "./Festividad";
@@ -27,14 +27,6 @@ interface Conejo {
 interface CatalogoConejosProps {
   conejos: Conejo[];
 }
-  const luckiestGuy = Luckiest_Guy({
-    subsets: ["latin"], 
-    weight: "400",
-  });
-  const roboto = Roboto({
-    subsets: ["latin"],
-    weight: ["400", "500", "700"]
-  });
 
 type SeccionCatalogo = "todos" | "reproductores" | "nueva-camada" | "otros";
 

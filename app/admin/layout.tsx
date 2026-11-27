@@ -1,11 +1,5 @@
-import { Inter } from "next/font/google";
+import { inter } from "../fonts";
 import { AdminProviders } from "./providers";
-
-const inter = Inter({
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  display: "swap",
-});
 
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   return (

@@ -1,10 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { FaTimes, FaWhatsapp, FaMapMarkerAlt, FaMotorcycle, FaSyringe } from "react-icons/fa";
-import { Luckiest_Guy, Roboto } from "next/font/google";
-
-const luckiestGuy = Luckiest_Guy({ subsets: ["latin"], weight: "400" });
-const roboto = Roboto({ subsets: ["latin"], weight: ["400", "500", "700"] });
+import { luckiestGuy, roboto } from "../fonts";
 
 /** Si quieres cambiar el comportamiento: borra esta clave de sessionStorage o renómbrala para forzar que vuelva a mostrarse. */
 const STORAGE_KEY = "lr_bienvenida_vista";
