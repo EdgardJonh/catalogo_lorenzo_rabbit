@@ -1,7 +1,7 @@
 "use client";
 import { adminFetch } from "@/lib/adminFetch";
 import { useState, useEffect, useRef } from "react";
-import { Conejo } from "../../../lib/supabase";
+import { Conejo, Cruza } from "../../../lib/supabase";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,8 +14,12 @@ import { X, Save, Camera, FolderOpen, Trash2, Loader2 } from "lucide-react";
 import Image from "next/image";
 import { toast } from "sonner";
 
+const SIN_CAMADA = "__sin_camada__";
+
 interface AdminConejoFormProps {
   conejo: Conejo | null;
+  cruzas: Cruza[];
+  conejos: Conejo[];
   onSave: () => void;
   onCancel: () => void;
 }
@@ -38,7 +42,7 @@ const CATEGORIAS = [
   { value: "madre",       label: "Madre",       emoji: "♀️", active: "bg-rose-500 text-white border-rose-600 shadow-md" },
 ] as const;
 
-export default function AdminConejoForm({ conejo, onSave, onCancel }: AdminConejoFormProps) {
+export default function AdminConejoForm({ conejo, cruzas, conejos, onSave, onCancel }: AdminConejoFormProps) {
   const [formData, setFormData] = useState({
     id: "", nombre: "", raza: "", sexo: "Macho", precio: "",
     tieneDescuento: false, porcentajeDescuento: 0,
@@ -47,6 +51,7 @@ export default function AdminConejoForm({ conejo, onSave, onCancel }: AdminConej
     reproductor: false,
     categoria: "ventas" as "reproductor" | "ventas" | "padre" | "madre",
     visible: true,
+    idCruza: "",
   });
   const [loading, setLoading] = useState(false);
   const [loadingId, setLoadingId] = useState(false);
@@ -75,11 +80,12 @@ export default function AdminConejoForm({ conejo, onSave, onCancel }: AdminConej
         reproductor: conejo.reproductor,
         categoria: conejo.categoria || (conejo.reproductor ? "reproductor" : "ventas"),
         visible: conejo.visible ?? true,
+        idCruza: conejo.idCruza || "",
       });
       setPreviewPrincipal(conejo.fotoPrincipal || null);
       setPreviewAdicionales(conejo.fotosAdicionales || []);
     } else {
-      setFormData({ id: "", nombre: "", raza: "", sexo: "Macho", precio: "", tieneDescuento: false, porcentajeDescuento: 0, fechaNacimiento: "", disponibilidad: "Disponible", fotoPrincipal: "", fotosAdicionales: "", reproductor: false, categoria: "ventas", visible: true });
+      setFormData({ id: "", nombre: "", raza: "", sexo: "Macho", precio: "", tieneDescuento: false, porcentajeDescuento: 0, fechaNacimiento: "", disponibilidad: "Disponible", fotoPrincipal: "", fotosAdicionales: "", reproductor: false, categoria: "ventas", visible: true, idCruza: "" });
       setPreviewPrincipal(null);
       setPreviewAdicionales([]);
       setLoadingId(true);
@@ -175,6 +181,7 @@ export default function AdminConejoForm({ conejo, onSave, onCancel }: AdminConej
           reproductor: formData.categoria !== "ventas",
           categoria: formData.categoria,
           visible: formData.visible,
+          idCruza: formData.idCruza || null,
         }),
       });
       const json = await res.json();
@@ -223,6 +230,13 @@ export default function AdminConejoForm({ conejo, onSave, onCancel }: AdminConej
     setFormData((prev) => ({ ...prev, fotosAdicionales: fotos.join("\n") }));
     setAdicionalesFiles((prev) => prev.filter((_, i) => i !== index));
   };
+
+  const nombreConejo = (id: string) => {
+    const c = conejos.find((x) => x.id === id);
+    return c?.nombre ? `${c.nombre} (${id})` : id;
+  };
+  const etiquetaCruza = (c: Cruza) =>
+    `Cruza ${c.id} · ♂ ${nombreConejo(c.idPadre)} × ♀ ${nombreConejo(c.idMadre)}`;
 
   const isVentas = formData.categoria === "ventas";
   const isPadre = formData.categoria === "padre";
@@ -372,6 +386,26 @@ export default function AdminConejoForm({ conejo, onSave, onCancel }: AdminConej
                 </div>
               </>
             )}
+          </div>
+
+          {/* Camada: enlaza con la cruza para mostrar padre y madre en el catálogo */}
+          <div className="space-y-2">
+            <Label>Camada (cruza de la que nació)</Label>
+            <Select
+              value={formData.idCruza || SIN_CAMADA}
+              onValueChange={(v) => set("idCruza", v === SIN_CAMADA ? "" : v)}
+            >
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value={SIN_CAMADA}>Sin camada asignada</SelectItem>
+                {cruzas.map((c) => (
+                  <SelectItem key={c.id} value={c.id}>{etiquetaCruza(c)}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              En el catálogo se mostrarán el padre y la madre de esta cruza. Si no aparece, créala primero en &quot;Cruzas&quot;.
+            </p>
           </div>
 
           {/* Visible en catálogo */}

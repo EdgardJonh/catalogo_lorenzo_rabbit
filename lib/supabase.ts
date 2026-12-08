@@ -18,6 +18,7 @@ export interface ConejoDB {
   reproductor: boolean;
   categoria?: CategoriaConejo;
   visible: boolean;
+  id_cruza?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -38,6 +39,24 @@ export interface Conejo {
   reproductor: boolean;
   categoria?: CategoriaConejo;
   visible: boolean;
+  /** Cruza (camada) de la que nació */
+  idCruza?: string | null;
+}
+
+/** Padre o madre mostrado en el catálogo */
+export interface Progenitor {
+  id: string;
+  nombre?: string;
+  raza: string;
+  fotoPrincipal: string;
+  fotosAdicionales: string[];
+}
+
+/** Datos de la camada de un conejo: su cruza y sus padres */
+export interface Camada {
+  idCruza: string;
+  padre: Progenitor | null;
+  madre: Progenitor | null;
 }
 
 // Tipos para cruzas
@@ -162,6 +181,7 @@ export function mapConejoDBToConejo(conejoDB: ConejoDB): Conejo {
     reproductor: conejoDB.reproductor,
     categoria: conejoDB.categoria || 'ventas',
     visible: conejoDB.visible ?? true, // Default true si no existe
+    idCruza: conejoDB.id_cruza ?? null,
   };
 }
 
@@ -255,6 +275,51 @@ export async function getConejos(): Promise<Conejo[]> {
   } catch (error) {
     console.error('Error in getConejos:', error);
     return [];
+  }
+}
+
+// Camadas (cruza + padre y madre) de los conejos dados, indexadas por id de cruza.
+// Los padres se cargan aunque estén ocultos en el catálogo.
+export async function getCamadas(conejos: { idCruza?: string | null }[]): Promise<Record<string, Camada>> {
+  const client = getSupabaseClient();
+  const idsCruza = [...new Set(conejos.map((c) => c.idCruza).filter((id): id is string => !!id))];
+  if (!client || idsCruza.length === 0) return {};
+
+  try {
+    const { data: cruzas, error } = await client
+      .from('cruzas')
+      .select('id, id_padre, id_madre')
+      .in('id', idsCruza);
+    if (error || !cruzas) {
+      if (error) console.error('Error fetching cruzas para camadas:', error);
+      return {};
+    }
+
+    const idsPadres = [...new Set(cruzas.flatMap((c) => [c.id_padre, c.id_madre]))];
+    const { data: padres, error: errorPadres } = await client
+      .from('conejos')
+      .select('id, nombre, raza, foto_principal, fotos_adicionales')
+      .in('id', idsPadres);
+    if (errorPadres) console.error('Error fetching padres:', errorPadres);
+
+    const porId = new Map<string, Progenitor>(
+      (padres || []).map((p) => [p.id, {
+        id: p.id,
+        nombre: p.nombre || undefined,
+        raza: p.raza,
+        fotoPrincipal: p.foto_principal,
+        fotosAdicionales: p.fotos_adicionales || [],
+      }])
+    );
+
+    return Object.fromEntries(cruzas.map((c) => [c.id, {
+      idCruza: c.id,
+      padre: porId.get(c.id_padre) ?? null,
+      madre: porId.get(c.id_madre) ?? null,
+    }]));
+  } catch (error) {
+    console.error('Error in getCamadas:', error);
+    return {};
   }
 }
 

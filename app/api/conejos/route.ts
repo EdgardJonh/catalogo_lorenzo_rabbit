@@ -74,6 +74,7 @@ export async function POST(req: Request) {
       reproductor: body.reproductor,
       categoria: body.categoria || 'ventas',
       visible: body.visible !== undefined ? body.visible : true, // Default true
+      id_cruza: body.idCruza || null,
     };
 
     const { error } = await supabase.from('conejos').upsert(payload, { onConflict: 'id' });

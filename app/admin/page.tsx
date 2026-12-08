@@ -424,7 +424,7 @@ export default function AdminPage() {
             <>
               {showForm && (
                 <AdminConejoForm
-                  conejo={editingConejo}
+                  conejo={editingConejo} cruzas={cruzas} conejos={conejos}
                   onSave={async () => { await loadConejos(); setShowForm(false); setEditingConejo(null); }}
                   onCancel={() => { setShowForm(false); setEditingConejo(null); }}
                 />

@@ -11,6 +11,7 @@ import {
 } from "react-icons/fa";
 import Image from "next/image";
 import ConejoModal from "./ConejoModal";
+import type { Camada, Progenitor } from "../../lib/supabase";
 
 interface Conejo {
   id: string;
@@ -63,8 +64,45 @@ function textoEdadMeses(meses: number): string {
   return `${meses} meses`;
 }
 
-export default function ConejoCard({ conejo }: { conejo: Conejo }) {
+function nombreProgenitor(p: Progenitor): string {
+  return p.nombre ? `${p.nombre} (${p.id})` : p.id;
+}
+
+function ProgenitorBoton({ progenitor, rol, onClick }: { progenitor: Progenitor | null; rol: "Padre" | "Madre"; onClick: (p: Progenitor) => void }) {
+  const color = rol === "Padre" ? "border-sky-400" : "border-pink-400";
+  if (!progenitor) {
+    return (
+      <div className="flex flex-col items-center gap-1 w-24">
+        <div className={`w-14 h-14 rounded-full border-2 ${color} bg-gray-100 flex items-center justify-center text-gray-400 text-xs`}>?</div>
+        <p className="text-[11px] text-gray-500">{rol}</p>
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => onClick(progenitor)}
+      className="flex flex-col items-center gap-1 w-24 group"
+      aria-label={`Ver fotos de ${rol.toLowerCase()} ${nombreProgenitor(progenitor)}`}
+    >
+      <div className={`relative w-14 h-14 rounded-full overflow-hidden border-2 ${color} transition-transform group-hover:scale-110`}>
+        <Image src={progenitor.fotoPrincipal} alt={`${rol}: ${nombreProgenitor(progenitor)}`} fill className="object-cover" sizes="56px" loading="lazy" unoptimized />
+      </div>
+      <p className="text-[11px] text-gray-500 leading-none">{rol} {rol === "Padre" ? "♂" : "♀"}</p>
+      <p className="text-xs font-semibold text-gray-800 leading-tight truncate max-w-full">{progenitor.nombre || progenitor.id}</p>
+      <p className="text-[10px] text-gray-500 leading-none">{progenitor.raza}</p>
+    </button>
+  );
+}
+
+export default function ConejoCard({ conejo, camada }: { conejo: Conejo; camada?: Camada }) {
   const [modalOpen, setModalOpen] = useState(false);
+  const [progenitorAbierto, setProgenitorAbierto] = useState<Progenitor | null>(null);
+  const textoPadres = camada
+    ? `
+• Padre: ${camada.padre ? nombreProgenitor(camada.padre) : "—"}
+• Madre: ${camada.madre ? nombreProgenitor(camada.madre) : "—"}`
+    : "";
   const isDisponible = conejo.disponibilidad === "Disponible";
 
   // Manejo del historial para el modal
@@ -101,7 +139,7 @@ export default function ConejoCard({ conejo }: { conejo: Conejo }) {
 • Raza: ${conejo.raza}
 • Precio: ${formatoCLP(precioConDescuento)}
 • Fecha de nacimiento: ${conejo.fechaNacimiento}
-• Disponibilidad: ${conejo.disponibilidad}
+• Disponibilidad: ${conejo.disponibilidad}${textoPadres}
 
 Al confirmar, se abrirá WhatsApp para completar la reserva.`;
 
@@ -114,7 +152,7 @@ Al confirmar, se abrirá WhatsApp para completar la reserva.`;
 • Sexo: ${conejo.sexo}
 • Fecha de nacimiento: ${conejo.fechaNacimiento}
 • Precio: ${formatoCLP(precioConDescuento)}
-• Disponibilidad: ${conejo.disponibilidad}
+• Disponibilidad: ${conejo.disponibilidad}${textoPadres}
 
 ¿Está disponible para reserva? ¡Gracias! 😊`;
 
@@ -212,6 +250,17 @@ Al confirmar, se abrirá WhatsApp para completar la reserva.`;
           </div>
         </div>
 
+        {camada && (
+          <div className="mb-4 rounded-xl bg-violet-50 border border-violet-100 px-2 py-3">
+            <p className="text-xs font-semibold text-violet-700 mb-2">🐰 Camada {camada.idCruza} · Sus padres</p>
+            <div className="flex items-start justify-center gap-2">
+              <ProgenitorBoton progenitor={camada.padre} rol="Padre" onClick={setProgenitorAbierto} />
+              <span className="text-violet-300 text-lg mt-4" aria-hidden>×</span>
+              <ProgenitorBoton progenitor={camada.madre} rol="Madre" onClick={setProgenitorAbierto} />
+            </div>
+          </div>
+        )}
+
         <div className="mb-4 flex flex-col items-center">
           {conejo.tieneDescuento ? (
             <>
@@ -266,6 +315,13 @@ Al confirmar, se abrirá WhatsApp para completar la reserva.`;
           fotos={[conejo.fotoPrincipal, ...conejo.fotosAdicionales]}
           onClose={() => setModalOpen(false)}
           id={conejo.id}
+        />
+      )}
+      {progenitorAbierto && (
+        <ConejoModal
+          fotos={[progenitorAbierto.fotoPrincipal, ...progenitorAbierto.fotosAdicionales]}
+          onClose={() => setProgenitorAbierto(null)}
+          id={nombreProgenitor(progenitorAbierto)}
         />
       )}
     </div>

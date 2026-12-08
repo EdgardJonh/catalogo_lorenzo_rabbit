@@ -10,6 +10,7 @@ import Direccion from "./Direccion";
 import CatalogoMenu from "./CatalogoMenu";
 import BienvenidaModal from "./BienvenidaModal";
 import ConejitosDisponiblesBanner from "./ConejitosDisponiblesBanne";
+import type { Camada } from "../../lib/supabase";
 
 interface Conejo {
   id: string;
@@ -22,10 +23,12 @@ interface Conejo {
   fotoPrincipal: string;
   fotosAdicionales: string[];
   reproductor: boolean;
+  idCruza?: string | null;
 }
 
 interface CatalogoConejosProps {
   conejos: Conejo[];
+  camadas?: Record<string, Camada>;
   fechaProximaCamada?: string | null;
 }
 
@@ -41,7 +44,7 @@ function ordenarDisponiblesPrimero(lista: Conejo[]): Conejo[] {
   });
 }
 
-export default function CatalogoConejos({ conejos, fechaProximaCamada }: CatalogoConejosProps) {
+export default function CatalogoConejos({ conejos, camadas = {}, fechaProximaCamada }: CatalogoConejosProps) {
   const [seccionActiva, setSeccionActiva] = useState<SeccionCatalogo>("todos");
   const [enLinea, setEnLinea] = useState<boolean | undefined>(undefined);
   const [mostrarBienvenida, setMostrarBienvenida] = useState<boolean | undefined>(undefined);
@@ -256,7 +259,7 @@ export default function CatalogoConejos({ conejos, fechaProximaCamada }: Catalog
               </p>
               <div className="grid gap-8 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                 {reproductores.map((conejo) => (
-                  <ConejoCard key={conejo.id} conejo={conejo} />
+                  <ConejoCard key={conejo.id} conejo={conejo} camada={conejo.idCruza ? camadas[conejo.idCruza] : undefined} />
                 ))}
               </div>
             </div>
@@ -270,7 +273,7 @@ export default function CatalogoConejos({ conejos, fechaProximaCamada }: Catalog
               </h3>
               <div className="grid gap-8 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                 {nuevaCamada.map((conejo) => (
-                  <ConejoCard key={conejo.id} conejo={conejo} />
+                  <ConejoCard key={conejo.id} conejo={conejo} camada={conejo.idCruza ? camadas[conejo.idCruza] : undefined} />
                 ))}
               </div>
             </div>
@@ -284,7 +287,7 @@ export default function CatalogoConejos({ conejos, fechaProximaCamada }: Catalog
               </h3>
               <div className="grid gap-8 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                 {restoConejos.map((conejo) => (
-                  <ConejoCard key={conejo.id} conejo={conejo} />
+                  <ConejoCard key={conejo.id} conejo={conejo} camada={conejo.idCruza ? camadas[conejo.idCruza] : undefined} />
                 ))}
               </div>
             </div>
