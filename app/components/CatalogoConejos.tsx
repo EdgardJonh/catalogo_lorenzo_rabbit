@@ -26,6 +26,7 @@ interface Conejo {
 
 interface CatalogoConejosProps {
   conejos: Conejo[];
+  fechaProximaCamada?: string | null;
 }
 
 type SeccionCatalogo = "todos" | "reproductores" | "nueva-camada" | "otros";
@@ -40,7 +41,7 @@ function ordenarDisponiblesPrimero(lista: Conejo[]): Conejo[] {
   });
 }
 
-export default function CatalogoConejos({ conejos }: CatalogoConejosProps) {
+export default function CatalogoConejos({ conejos, fechaProximaCamada }: CatalogoConejosProps) {
   const [seccionActiva, setSeccionActiva] = useState<SeccionCatalogo>("todos");
   const [enLinea, setEnLinea] = useState<boolean | undefined>(undefined);
   const [mostrarBienvenida, setMostrarBienvenida] = useState<boolean | undefined>(undefined);
@@ -187,7 +188,7 @@ export default function CatalogoConejos({ conejos }: CatalogoConejosProps) {
          
          </div>
       {/* Banner de conejitos disponibles */}
-      <ConejitosDisponiblesBanner />
+      <ConejitosDisponiblesBanner fechaProximaCamada={fechaProximaCamada} />
       {/* Botón para abrir instrucciones de reserva */}
       <div className="flex justify-center mb-6">
         <button

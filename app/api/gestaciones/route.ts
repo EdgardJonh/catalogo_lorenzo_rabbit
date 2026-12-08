@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { requireAdmin } from '@/lib/apiAuth';
 
 export const runtime = 'nodejs';
 
@@ -26,6 +27,8 @@ function toISODateFromDMY(dmy: string): string {
 // GET: Obtener todas las gestaciones o una por id
 export async function GET(req: Request) {
   try {
+    const unauthorized = await requireAdmin(req);
+    if (unauthorized) return unauthorized;
     const supabase = getSupabaseClient();
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');
@@ -56,6 +59,8 @@ export async function GET(req: Request) {
 // POST: Crear o actualizar una gestación
 export async function POST(req: Request) {
   try {
+    const unauthorized = await requireAdmin(req);
+    if (unauthorized) return unauthorized;
     const supabase = getSupabaseClient();
     const body = await req.json();
 
@@ -92,6 +97,8 @@ export async function POST(req: Request) {
 // DELETE: Eliminar una gestación
 export async function DELETE(req: Request) {
   try {
+    const unauthorized = await requireAdmin(req);
+    if (unauthorized) return unauthorized;
     const supabase = getSupabaseClient();
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');

@@ -1,4 +1,5 @@
 "use client";
+import { adminFetch } from "@/lib/adminFetch";
 import { useState, useEffect, useMemo } from "react";
 import { useTheme } from "next-themes";
 import {
@@ -16,6 +17,7 @@ import AdminGestacionList from "./components/AdminGestacionList";
 import AdminPartoForm from "./components/AdminPartoForm";
 import AdminPartoList from "./components/AdminPartoList";
 import AdminAuth from "./components/AdminAuth";
+import AdminConfiguracion from "./components/AdminConfiguracion";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -23,13 +25,13 @@ import { cn } from "@/lib/utils";
 import {
   Rabbit, LogOut, Plus, Moon, Sun, Loader2, AlertTriangle,
   Search, GitBranch, Baby, HeartPulse, CheckCircle2, ArrowUpRight,
-  LayoutDashboard, ChevronRight, Menu, X,
+  LayoutDashboard, ChevronRight, Menu, X, Settings,
 } from "lucide-react";
 import { toast } from "sonner";
 
 export const dynamic = "force-dynamic";
 
-type TabId = "dashboard" | "conejos" | "cruzas" | "gestaciones" | "partos";
+type TabId = "dashboard" | "conejos" | "cruzas" | "gestaciones" | "partos" | "configuracion";
 
 const NAV: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "dashboard",    label: "Dashboard",   icon: <LayoutDashboard className="h-5 w-5" /> },
@@ -37,6 +39,7 @@ const NAV: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "cruzas",       label: "Cruzas",       icon: <GitBranch       className="h-5 w-5" /> },
   { id: "gestaciones",  label: "Gestaciones",  icon: <Baby            className="h-5 w-5" /> },
   { id: "partos",       label: "Partos",       icon: <HeartPulse      className="h-5 w-5" /> },
+  { id: "configuracion", label: "Configuración", icon: <Settings       className="h-5 w-5" /> },
 ];
 
 export default function AdminPage() {
@@ -138,7 +141,7 @@ export default function AdminPage() {
 
   const handleToggleVisible = async (id: string, visible: boolean) => {
     try {
-      const res = await fetch("/api/conejos", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, visible }) });
+      const res = await adminFetch("/api/conejos", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, visible }) });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error);
       await loadConejos();
@@ -148,7 +151,7 @@ export default function AdminPage() {
 
   const handleToggleDisponibilidad = async (id: string, disponibilidad: string) => {
     try {
-      const res = await fetch("/api/conejos", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, disponibilidad }) });
+      const res = await adminFetch("/api/conejos", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, disponibilidad }) });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error);
       await loadConejos();
@@ -161,7 +164,7 @@ export default function AdminPage() {
       action: { label: "Eliminar", onClick: async () => {
         const tid = toast.loading(`Eliminando ${id}...`);
         try {
-          const res = await fetch(url(id), { method: "DELETE" });
+          const res = await adminFetch(url(id), { method: "DELETE" });
           const json = await res.json();
           if (!res.ok) throw new Error(json?.error);
           await reload();
@@ -398,7 +401,7 @@ export default function AdminPage() {
             )}
 
             {/* Botón nuevo (solo en secciones, no en dashboard, no en formularios) */}
-            {!showingForm && activeTab !== "dashboard" && (
+            {!showingForm && activeTab !== "dashboard" && activeTab !== "configuracion" && (
               <>
                 <div className="h-4 w-px bg-border hidden sm:block" />
                 <Button size="sm" onClick={handleNewItem} className="shadow-sm">
@@ -516,6 +519,11 @@ export default function AdminPage() {
               onEdit={(p) => { setEditingParto(p); setShowPartoForm(true); }}
               onDelete={handleDeleteParto} onRefresh={loadPartos}
             />
+          )}
+
+          {/* ── Sección: Configuración ── */}
+          {!showingForm && activeTab === "configuracion" && (
+            <AdminConfiguracion supabase={supabase} />
           )}
         </main>
       </div>

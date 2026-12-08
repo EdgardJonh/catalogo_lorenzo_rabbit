@@ -258,6 +258,29 @@ export async function getConejos(): Promise<Conejo[]> {
   }
 }
 
+// Fecha de la próxima camada (YYYY-MM-DD) configurada desde el admin. null si no hay.
+export async function getFechaProximaCamada(): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+
+  try {
+    const { data, error } = await client
+      .from('configuracion')
+      .select('valor')
+      .eq('clave', 'fecha_proxima_camada')
+      .maybeSingle();
+
+    if (error) {
+      console.error('Error fetching configuracion:', error);
+      return null;
+    }
+    return data?.valor || null;
+  } catch (error) {
+    console.error('Error in getFechaProximaCamada:', error);
+    return null;
+  }
+}
+
 // Función para obtener todos los conejos (incluyendo no visibles) - para admin
 export async function getConejosAdmin(): Promise<Conejo[]> {
   const client = getSupabaseClient();

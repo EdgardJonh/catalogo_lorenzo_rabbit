@@ -1,4 +1,5 @@
 "use client";
+import { adminFetch } from "@/lib/adminFetch";
 import { useState, useEffect } from "react";
 import { Cruza, Conejo } from "../../../lib/supabase";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,7 @@ export default function AdminCruzaForm({ cruza, conejos, onSave, onCancel }: Adm
       });
     } else {
       setLoadingId(true);
-      fetch("/api/cruzas?nextId=true")
+      adminFetch("/api/cruzas?nextId=true")
         .then((r) => r.json())
         .then((json) => {
           setFormData((prev) => ({ ...prev, id: json.nextId ?? "001" }));
@@ -72,7 +73,7 @@ export default function AdminCruzaForm({ cruza, conejos, onSave, onCancel }: Adm
 
     setLoading(true);
     try {
-      const res = await fetch("/api/cruzas", {
+      const res = await adminFetch("/api/cruzas", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

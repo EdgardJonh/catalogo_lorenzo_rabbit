@@ -1,4 +1,5 @@
 "use client";
+import { adminFetch } from "@/lib/adminFetch";
 import { useState, useEffect } from "react";
 import { Parto, Cruza } from "../../../lib/supabase";
 import { Button } from "@/components/ui/button";
@@ -52,7 +53,7 @@ export default function AdminPartoForm({ parto, cruzas, onSave, onCancel }: Admi
     if (!formData.fechaParto) { setError("La fecha de parto es requerida"); return; }
     setLoading(true);
     try {
-      const res = await fetch("/api/partos", {
+      const res = await adminFetch("/api/partos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

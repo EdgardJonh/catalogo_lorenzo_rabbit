@@ -1,4 +1,5 @@
 "use client";
+import { adminFetch } from "@/lib/adminFetch";
 import { useState, useEffect, useRef } from "react";
 import { Conejo } from "../../../lib/supabase";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -82,7 +83,7 @@ export default function AdminConejoForm({ conejo, onSave, onCancel }: AdminConej
       setPreviewPrincipal(null);
       setPreviewAdicionales([]);
       setLoadingId(true);
-      fetch("/api/conejos?nextId=true")
+      adminFetch("/api/conejos?nextId=true")
         .then((r) => r.json())
         .then((json) => setFormData((prev) => ({ ...prev, id: json.nextId ?? "C1" })))
         .catch(() => setFormData((prev) => ({ ...prev, id: "C1" })))
@@ -128,7 +129,7 @@ export default function AdminConejoForm({ conejo, onSave, onCancel }: AdminConej
         const body = new FormData();
         body.append("file", principalFile);
         body.append("path", `principal/${safeId}-${Date.now()}.${ext}`);
-        const res = await fetch("/api/upload", { method: "POST", body });
+        const res = await adminFetch("/api/upload", { method: "POST", body });
         const text = await res.text();
         if (!res.ok) throw new Error(JSON.parse(text)?.error || "Error al subir la foto principal");
         const json = JSON.parse(text);
@@ -145,7 +146,7 @@ export default function AdminConejoForm({ conejo, onSave, onCancel }: AdminConej
           const body = new FormData();
           body.append("file", file);
           body.append("path", `adicionales/${safeId}-${Date.now()}-${i}.${ext}`);
-          const res = await fetch("/api/upload", { method: "POST", body });
+          const res = await adminFetch("/api/upload", { method: "POST", body });
           const text = await res.text();
           if (!res.ok) throw new Error(JSON.parse(text)?.error || `Error al subir foto adicional`);
           const json = JSON.parse(text);
@@ -157,7 +158,7 @@ export default function AdminConejoForm({ conejo, onSave, onCancel }: AdminConej
       toast.loading("Guardando en base de datos...", { id: toastId });
       const porcentajeDescuento = parseFloat(formData.porcentajeDescuento.toString()) || 0;
 
-      const res = await fetch("/api/conejos", {
+      const res = await adminFetch("/api/conejos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

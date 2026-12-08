@@ -1,4 +1,5 @@
 "use client";
+import { adminFetch } from "@/lib/adminFetch";
 import { useState, useEffect } from "react";
 import { Gestacion, Cruza } from "../../../lib/supabase";
 import { Button } from "@/components/ui/button";
@@ -50,7 +51,7 @@ export default function AdminGestacionForm({ gestacion, cruzas, onSave, onCancel
     if (!formData.idCruza) { setError("Debes seleccionar una cruza"); return; }
     setLoading(true);
     try {
-      const res = await fetch("/api/gestaciones", {
+      const res = await adminFetch("/api/gestaciones", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

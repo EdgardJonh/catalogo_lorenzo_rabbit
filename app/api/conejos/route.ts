@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { requireAdmin } from '@/lib/apiAuth';
 
 export const runtime = 'nodejs';
 
@@ -26,6 +27,8 @@ function toISODateFromDMY(dmy: string): string {
 
 export async function GET(req: Request) {
   try {
+    const unauthorized = await requireAdmin(req);
+    if (unauthorized) return unauthorized;
     const supabase = getSupabaseClient();
     const { searchParams } = new URL(req.url);
 
@@ -46,6 +49,8 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    const unauthorized = await requireAdmin(req);
+    if (unauthorized) return unauthorized;
     const supabase = getSupabaseClient();
     const body = await req.json();
 
@@ -81,6 +86,8 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
+    const unauthorized = await requireAdmin(req);
+    if (unauthorized) return unauthorized;
     const supabase = getSupabaseClient();
     const body = await req.json();
     const { id, visible, disponibilidad } = body;
@@ -116,6 +123,8 @@ export async function PATCH(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
+    const unauthorized = await requireAdmin(req);
+    if (unauthorized) return unauthorized;
     const supabase = getSupabaseClient();
     const { searchParams } = new URL(req.url);
     const id = searchParams.get('id');

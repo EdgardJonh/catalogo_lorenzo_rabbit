@@ -1,7 +1,7 @@
 import CatalogoConejos from "./components/CatalogoConejos";
 import WhatsappButton from "./components/WhatsappButton";
 import conejosData from "../public/data/conejos.json";
-import { getConejos } from "../lib/supabase";
+import { getConejos, getFechaProximaCamada } from "../lib/supabase";
 
 // Forzar renderizado dinámico (sin caché) para que siempre muestre datos frescos
 export const dynamic = 'force-dynamic';
@@ -26,6 +26,7 @@ export default async function Home() {
   // Sin Supabase (p. ej. desarrollo local): fallback a public/data/conejos.json.
   let conejos: Conejo[] = [];
   let usandoSupabase = false;
+  const fechaProximaCamada = await getFechaProximaCamada();
 
   try {
     const conejosFromDB = await getConejos();
@@ -61,7 +62,7 @@ export default async function Home() {
   
   return (
     <main className="min-h-screen bg-gradient-to-r from-slate-900 to-slate-700 p-8">
-      <CatalogoConejos conejos={conejos} />
+      <CatalogoConejos conejos={conejos} fechaProximaCamada={fechaProximaCamada} />
       <WhatsappButton />
     </main>
   );
