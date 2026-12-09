@@ -1,6 +1,6 @@
 "use client";
 import { useState, useMemo, useEffect } from "react";
-import { Parto, Cruza } from "../../../lib/supabase";
+import { Parto, Cruza, Conejo } from "../../../lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -9,13 +9,14 @@ import { Pencil, Trash2, RefreshCw, Search, ChevronLeft, ChevronRight, Loader2 }
 interface AdminPartoListProps {
   partos: Parto[];
   cruzas: Cruza[];
+  conejos: Conejo[];
   loading: boolean;
   onEdit: (parto: Parto) => void;
   onDelete: (id: string) => void;
   onRefresh: () => void;
 }
 
-export default function AdminPartoList({ partos, cruzas, loading, onEdit, onDelete, onRefresh }: AdminPartoListProps) {
+export default function AdminPartoList({ partos, cruzas, conejos, loading, onEdit, onDelete, onRefresh }: AdminPartoListProps) {
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -26,20 +27,47 @@ export default function AdminPartoList({ partos, cruzas, loading, onEdit, onDele
     return map;
   }, [cruzas]);
 
+  const conejosMap = useMemo(() => {
+    const map = new Map<string, Conejo>();
+    conejos.forEach((c) => map.set(c.id, c));
+    return map;
+  }, [conejos]);
+
   const getCruzaInfo = (id: string) => {
     const c = cruzasMap.get(id);
     return c ? `${c.id} (${c.fechaCruza})` : id;
   };
 
+  /** Madre que parió: la madre de la cruza de este parto */
+  const getMadre = (idCruza: string) => {
+    const cruza = cruzasMap.get(idCruza);
+    if (!cruza) return null;
+    return { id: cruza.idMadre, conejo: conejosMap.get(cruza.idMadre) };
+  };
+
+  const renderMadre = (idCruza: string) => {
+    const m = getMadre(idCruza);
+    if (!m) return <span className="text-muted-foreground">—</span>;
+    if (!m.conejo) return <span className="font-mono text-muted-foreground">{m.id}</span>;
+    return (
+      <span className="inline-flex flex-col leading-tight align-top">
+        <span className="font-semibold text-foreground">{m.conejo.nombre || <span className="italic font-normal text-muted-foreground">Sin nombre</span>}</span>
+        <span className="text-xs text-muted-foreground"><span className="font-mono">{m.conejo.id}</span> · {m.conejo.raza}</span>
+      </span>
+    );
+  };
+
   const filteredPartos = useMemo(() => {
     if (!searchTerm) return partos;
     const t = searchTerm.toLowerCase();
-    return partos.filter((p) =>
-      p.id.toLowerCase().includes(t) ||
-      getCruzaInfo(p.idCruza).toLowerCase().includes(t) ||
-      p.fechaParto.toLowerCase().includes(t)
-    );
-  }, [partos, searchTerm, cruzasMap]);
+    return partos.filter((p) => {
+      const m = getMadre(p.idCruza);
+      return p.id.toLowerCase().includes(t) ||
+        getCruzaInfo(p.idCruza).toLowerCase().includes(t) ||
+        (m ? `${m.conejo?.nombre ?? ""} ${m.id}`.toLowerCase().includes(t) : false) ||
+        p.fechaParto.toLowerCase().includes(t);
+    });
+  }, [partos, searchTerm, cruzasMap, conejosMap]);
 
   const totalPages = Math.ceil(filteredPartos.length / itemsPerPage);
   const startIndex = (currentPage - 1) * itemsPerPage;
@@ -69,7 +97,7 @@ export default function AdminPartoList({ partos, cruzas, loading, onEdit, onDele
         <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="Buscar por ID, cruza o fecha..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-9" />
+            <Input placeholder="Buscar por ID, madre, cruza o fecha..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-9" />
           </div>
           <div className="flex items-center gap-3">
             <span className="text-sm text-muted-foreground">{filteredPartos.length} partos</span>
@@ -85,17 +113,18 @@ export default function AdminPartoList({ partos, cruzas, loading, onEdit, onDele
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/40">
-                {["ID", "Cruza", "Fecha Parto", "Gazapos Totales", "Gazapos Vivos", ""].map((h) => (
+                {["ID", "Madre", "Cruza", "Fecha Parto", "Gazapos Totales", "Gazapos Vivos", ""].map((h) => (
                   <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {paginatedPartos.length === 0 ? (
-                <tr><td colSpan={6} className="py-12 text-center text-muted-foreground">{searchTerm ? "No se encontraron partos" : "No hay partos registrados"}</td></tr>
+                <tr><td colSpan={7} className="py-12 text-center text-muted-foreground">{searchTerm ? "No se encontraron partos" : "No hay partos registrados"}</td></tr>
               ) : paginatedPartos.map((p) => (
                 <tr key={p.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
                   <td className="px-4 py-3 font-mono font-semibold text-foreground">{p.id}</td>
+                  <td className="px-4 py-3">{renderMadre(p.idCruza)}</td>
                   <td className="px-4 py-3 text-foreground">{getCruzaInfo(p.idCruza)}</td>
                   <td className="px-4 py-3 text-muted-foreground">{p.fechaParto}</td>
                   <td className="px-4 py-3 text-center font-semibold text-foreground">{p.gazaposTotales ?? "—"}</td>
@@ -128,6 +157,7 @@ export default function AdminPartoList({ partos, cruzas, loading, onEdit, onDele
                 </div>
               </div>
               <div className="text-sm space-y-1">
+                <div className="flex gap-1.5"><span className="text-muted-foreground">Madre:</span>{renderMadre(p.idCruza)}</div>
                 <div><span className="text-muted-foreground">Fecha Parto: </span><span className="text-foreground">{p.fechaParto}</span></div>
                 <div><span className="text-muted-foreground">Gazapos totales: </span><span className="font-semibold text-foreground">{p.gazaposTotales ?? "—"}</span></div>
                 <div><span className="text-muted-foreground">Gazapos vivos: </span><span className="font-semibold text-primary">{p.gazaposVivos ?? "—"}</span></div>

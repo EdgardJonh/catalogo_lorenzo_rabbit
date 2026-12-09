@@ -506,7 +506,7 @@ export default function AdminPage() {
           {/* ── Sección: Gestaciones ── */}
           {!showingForm && activeTab === "gestaciones" && (
             <AdminGestacionList
-              gestaciones={gestaciones} cruzas={cruzas} loading={loadingGestaciones}
+              gestaciones={gestaciones} cruzas={cruzas} conejos={conejos} loading={loadingGestaciones}
               onEdit={(g) => { setEditingGestacion(g); setShowGestacionForm(true); }}
               onDelete={handleDeleteGestacion} onRefresh={loadGestaciones}
             />
@@ -515,7 +515,7 @@ export default function AdminPage() {
           {/* ── Sección: Partos ── */}
           {!showingForm && activeTab === "partos" && (
             <AdminPartoList
-              partos={partos} cruzas={cruzas} loading={loadingPartos}
+              partos={partos} cruzas={cruzas} conejos={conejos} loading={loadingPartos}
               onEdit={(p) => { setEditingParto(p); setShowPartoForm(true); }}
               onDelete={handleDeleteParto} onRefresh={loadPartos}
             />
