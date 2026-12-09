@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { listaDesplegableAdmin } from "./selectStyles";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 import { X, Save, Loader2, AlertCircle } from "lucide-react";
@@ -96,8 +97,8 @@ export default function AdminPartoForm({ parto, cruzas, onSave, onCancel }: Admi
             <div className="space-y-2">
               <Label>Cruza <span className="text-destructive">*</span></Label>
               <Select value={formData.idCruza} onValueChange={(v) => set("idCruza", v)}>
-                <SelectTrigger><SelectValue placeholder="Selecciona una cruza" /></SelectTrigger>
-                <SelectContent>
+                <SelectTrigger className="w-full"><SelectValue placeholder="Selecciona una cruza" /></SelectTrigger>
+                <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegableAdmin}>
                   {cruzas.map((c) => <SelectItem key={c.id} value={c.id}>{c.id} — {c.fechaCruza}</SelectItem>)}
                 </SelectContent>
               </Select>

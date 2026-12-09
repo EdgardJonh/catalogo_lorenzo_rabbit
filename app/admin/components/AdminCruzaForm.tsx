@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 import { X, Save, Loader2, AlertCircle } from "lucide-react";
+import { listaDesplegableAdmin } from "./selectStyles";
 
 interface AdminCruzaFormProps {
   cruza: Cruza | null;
@@ -28,6 +29,23 @@ const convertDMYToYMD = (dmy: string): string => {
 export default function AdminCruzaForm({ cruza, conejos, onSave, onCancel }: AdminCruzaFormProps) {
   const machos = conejos.filter((c) => c.sexo === "Macho" && (c.categoria === "reproductor" || c.categoria === "padre"));
   const hembras = conejos.filter((c) => c.sexo === "Hembra" && (c.categoria === "reproductor" || c.categoria === "madre"));
+
+  /** Texto que se muestra en el select cerrado para cada conejo */
+  const etiquetaConejo = (c: Conejo) => `${c.nombre ? `${c.nombre} — ` : ""}${c.id} · ${c.raza}`;
+  const itemsMachos = Object.fromEntries(machos.map((m) => [m.id, etiquetaConejo(m)]));
+  const itemsHembras = Object.fromEntries(hembras.map((h) => [h.id, etiquetaConejo(h)]));
+  const itemsEstado = { programada: "Programada", en_proceso: "En Proceso", completada: "Completada", cancelada: "Cancelada" };
+
+  // Estilos comunes para que inputs, selects y textarea se vean iguales
+  const campo = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground";
+  const listaDesplegable = listaDesplegableAdmin;
+
+  const OpcionConejo = ({ c }: { c: Conejo }) => (
+    <span className="flex flex-col py-0.5 leading-tight">
+      <span className="font-medium text-foreground">{c.nombre || <span className="italic font-normal text-muted-foreground">Sin nombre</span>}</span>
+      <span className="text-xs text-muted-foreground">{c.id} · {c.raza} ({c.categoria})</span>
+    </span>
+  );
 
   const [formData, setFormData] = useState({
     id: "", idPadre: "", idMadre: "", fechaCruza: "",
@@ -112,7 +130,7 @@ export default function AdminCruzaForm({ cruza, conejos, onSave, onCancel }: Adm
           <div className="space-y-2">
             <Label htmlFor="id">ID</Label>
             <div className="relative">
-              <Input id="id" value={loadingId ? "Generando..." : formData.id} readOnly required className="bg-muted cursor-default" />
+              <Input id="id" value={loadingId ? "Generando..." : formData.id} readOnly required className={`${campo} bg-muted font-mono cursor-default`} />
               {loadingId && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />}
             </div>
           </div>
@@ -120,12 +138,12 @@ export default function AdminCruzaForm({ cruza, conejos, onSave, onCancel }: Adm
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Padre (Macho) <span className="text-destructive">*</span></Label>
-              <Select value={formData.idPadre} onValueChange={(v) => set("idPadre", v)}>
-                <SelectTrigger><SelectValue placeholder="Selecciona un macho" /></SelectTrigger>
-                <SelectContent>
+              <Select value={formData.idPadre || null} onValueChange={(v) => set("idPadre", v as string | null)} items={itemsMachos}>
+                <SelectTrigger className={`${campo} pr-2`}><SelectValue placeholder="Selecciona un macho" className="truncate" /></SelectTrigger>
+                <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegable}>
                   {machos.map((m) => (
-                    <SelectItem key={m.id} value={m.id}>
-                      {m.id}{m.nombre ? ` — ${m.nombre}` : ""} · {m.raza} ({m.categoria})
+                    <SelectItem key={m.id} value={m.id} className="py-1.5">
+                      <OpcionConejo c={m} />
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -134,12 +152,12 @@ export default function AdminCruzaForm({ cruza, conejos, onSave, onCancel }: Adm
             </div>
             <div className="space-y-2">
               <Label>Madre (Hembra) <span className="text-destructive">*</span></Label>
-              <Select value={formData.idMadre} onValueChange={(v) => set("idMadre", v)}>
-                <SelectTrigger><SelectValue placeholder="Selecciona una hembra" /></SelectTrigger>
-                <SelectContent>
+              <Select value={formData.idMadre || null} onValueChange={(v) => set("idMadre", v as string | null)} items={itemsHembras}>
+                <SelectTrigger className={`${campo} pr-2`}><SelectValue placeholder="Selecciona una hembra" className="truncate" /></SelectTrigger>
+                <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegable}>
                   {hembras.map((h) => (
-                    <SelectItem key={h.id} value={h.id}>
-                      {h.id}{h.nombre ? ` — ${h.nombre}` : ""} · {h.raza} ({h.categoria})
+                    <SelectItem key={h.id} value={h.id} className="py-1.5">
+                      <OpcionConejo c={h} />
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -151,23 +169,23 @@ export default function AdminCruzaForm({ cruza, conejos, onSave, onCancel }: Adm
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label htmlFor="fechaCruza">Fecha de Cruza <span className="text-destructive">*</span></Label>
-              <Input id="fechaCruza" type="date" value={formData.fechaCruza} onChange={(e) => set("fechaCruza", e.target.value)} required />
+              <Input id="fechaCruza" type="date" value={formData.fechaCruza} onChange={(e) => set("fechaCruza", e.target.value)} required className={campo} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="fechaPartoEsperado">Parto Esperado</Label>
-              <Input id="fechaPartoEsperado" type="date" value={formData.fechaPartoEsperado} onChange={(e) => set("fechaPartoEsperado", e.target.value)} />
+              <Input id="fechaPartoEsperado" type="date" value={formData.fechaPartoEsperado} onChange={(e) => set("fechaPartoEsperado", e.target.value)} className={campo} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="fechaPartoReal">Parto Real</Label>
-              <Input id="fechaPartoReal" type="date" value={formData.fechaPartoReal} onChange={(e) => set("fechaPartoReal", e.target.value)} />
+              <Input id="fechaPartoReal" type="date" value={formData.fechaPartoReal} onChange={(e) => set("fechaPartoReal", e.target.value)} className={campo} />
             </div>
           </div>
 
           <div className="space-y-2">
             <Label>Estado</Label>
-            <Select value={formData.estado} onValueChange={(v) => set("estado", v)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
+            <Select value={formData.estado} onValueChange={(v) => set("estado", v as string | null)} items={itemsEstado}>
+              <SelectTrigger className={`${campo} pr-2`}><SelectValue /></SelectTrigger>
+              <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegable}>
                 <SelectItem value="programada">Programada</SelectItem>
                 <SelectItem value="en_proceso">En Proceso</SelectItem>
                 <SelectItem value="completada">Completada</SelectItem>
@@ -184,7 +202,7 @@ export default function AdminCruzaForm({ cruza, conejos, onSave, onCancel }: Adm
               onChange={(e) => set("notas", e.target.value)}
               rows={3}
               placeholder="Observaciones adicionales..."
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+              className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 resize-none"
             />
           </div>
 

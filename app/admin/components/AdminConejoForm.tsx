@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { listaDesplegableAdmin } from "./selectStyles";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { X, Save, Camera, FolderOpen, Trash2, Loader2 } from "lucide-react";
@@ -316,8 +317,8 @@ export default function AdminConejoForm({ conejo, cruzas, conejos, onSave, onCan
             <div className="space-y-2">
               <Label>Raza <span className="text-destructive">*</span></Label>
               <Select value={formData.raza} onValueChange={(v) => set("raza", v)} required>
-                <SelectTrigger><SelectValue placeholder="Selecciona una raza" /></SelectTrigger>
-                <SelectContent>
+                <SelectTrigger className="w-full"><SelectValue placeholder="Selecciona una raza" /></SelectTrigger>
+                <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegableAdmin}>
                   <SelectItem value="Mini Lop">Mini Lop</SelectItem>
                   <SelectItem value="Fuzzy Lop">Fuzzy Lop</SelectItem>
                   <SelectItem value="Holland Lop">Holland Lop</SelectItem>
@@ -332,8 +333,8 @@ export default function AdminConejoForm({ conejo, cruzas, conejos, onSave, onCan
                 <Input value={formData.sexo} readOnly className="bg-muted cursor-default" />
               ) : (
                 <Select value={formData.sexo} onValueChange={(v) => set("sexo", v)}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
+                  <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegableAdmin}>
                     <SelectItem value="Macho">Macho</SelectItem>
                     <SelectItem value="Hembra">Hembra</SelectItem>
                   </SelectContent>
@@ -364,8 +365,8 @@ export default function AdminConejoForm({ conejo, cruzas, conejos, onSave, onCan
                 <div className="space-y-2">
                   <Label>Disponibilidad</Label>
                   <Select value={formData.disponibilidad} onValueChange={(v) => set("disponibilidad", v)}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
+                    <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+                    <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegableAdmin}>
                       <SelectItem value="Disponible">Disponible</SelectItem>
                       <SelectItem value="no Disponible">No Disponible</SelectItem>
                     </SelectContent>
@@ -395,8 +396,8 @@ export default function AdminConejoForm({ conejo, cruzas, conejos, onSave, onCan
               value={formData.idCruza || SIN_CAMADA}
               onValueChange={(v) => set("idCruza", v === SIN_CAMADA ? "" : v)}
             >
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
+              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
+              <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegableAdmin}>
                 <SelectItem value={SIN_CAMADA}>Sin camada asignada</SelectItem>
                 {cruzas.map((c) => (
                   <SelectItem key={c.id} value={c.id}>{etiquetaCruza(c)}</SelectItem>
