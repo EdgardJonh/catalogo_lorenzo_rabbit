@@ -24,36 +24,25 @@ export default function ConejitosDisponiblesBanner({ fechaProximaCamada }: Conej
   const fecha = fechaProximaCamada ? formatearFecha(fechaProximaCamada) : null;
 
   return (
-    <div className={`${roboto.className} w-full flex items-center justify-center py-10 px-4 bg-gradient-to-r from-violet-900 via-fuchsia-800 to-pink-700 rounded-3xl shadow-2xl`}>
-      <div className="backdrop-blur-md bg-white/10 border border-white/20 rounded-2xl p-8 max-w-3xl w-full text-center">
-        <div className="flex items-center justify-center mb-4">
-          <span className="text-5xl animate-bounce">🐰</span>
-        </div>
+    <div className={`${roboto.className} w-full flex items-center justify-center py-8 md:py-10 px-4 bg-gradient-to-r from-violet-900 via-fuchsia-800 to-pink-700 rounded-3xl shadow-2xl`}>
+      <div className="backdrop-blur-md bg-white/10 border border-white/20 rounded-2xl px-6 py-8 md:px-10 max-w-3xl w-full text-center">
+        <span className="inline-block text-5xl animate-bounce" aria-hidden="true">🐰</span>
 
-        <h1 className="text-3xl md:text-5xl font-extrabold text-white tracking-wide leading-tight">
-          Proximamente, ¡Conejitos disponibles!
+        <h1 className="mt-3 text-3xl md:text-5xl font-extrabold text-white tracking-wide leading-tight text-balance">
+          ¡Próximamente conejitos disponibles!
         </h1>
 
-        <p className="mt-4 text-xl md:text-2xl font-semibold text-pink-100">
-          Próxima camada{" "}
-          <span className="text-yellow-300">
-            {fecha ? `${fecha.texto}${fecha.mes === 11 ? " 🎄" : ""}` : "¡muy pronto!"}
-          </span>
+        <p className="mt-6 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-yellow-300 text-violet-950 text-lg md:text-2xl font-bold shadow-lg">
+          {fecha ? (
+            <>
+              <span aria-hidden="true">📅</span>
+              {fecha.texto}
+              {fecha.mes === 11 && <span aria-hidden="true">🎄</span>}
+            </>
+          ) : (
+            "¡Muy pronto!"
+          )}
         </p>
-
-        <div className="mt-6 flex items-center justify-center gap-3 flex-wrap">
-          <span className="px-4 py-2 bg-white/20 text-white rounded-full text-sm md:text-base font-medium border border-white/20">
-            🥕 Razas disponibles
-          </span>
-
-          <span className="px-4 py-2 bg-white/20 text-white rounded-full text-sm md:text-base font-medium border border-white/20">
-            ❤️ Cuidados garantizados
-          </span>
-
-          <span className="px-4 py-2 bg-white/20 text-white rounded-full text-sm md:text-base font-medium border border-white/20">
-            📍 Reserva anticipada
-          </span>
-        </div>
       </div>
     </div>
   );
