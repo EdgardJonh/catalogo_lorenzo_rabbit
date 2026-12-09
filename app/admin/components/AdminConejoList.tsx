@@ -1,5 +1,5 @@
 "use client";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, type ReactNode } from "react";
 import { Conejo } from "../../../lib/supabase";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,8 +8,130 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
   Pencil, Trash2, RefreshCw, Search, Eye, EyeOff,
   CheckCircle2, XCircle, ChevronLeft, ChevronRight, Loader2,
+  ScanSearch, X, ImageOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+
+/** Miniatura de la foto principal, para reconocer al conejo en la fila */
+function Miniatura({ conejo, size = "h-10 w-10", onClick }: { conejo: Conejo; size?: string; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title="Ver conejito"
+      className={cn("relative shrink-0 overflow-hidden rounded-md border border-border bg-muted hover:ring-2 hover:ring-primary transition", size)}
+    >
+      {conejo.fotoPrincipal ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={conejo.fotoPrincipal} alt={conejo.nombre || conejo.id} loading="lazy" className="h-full w-full object-cover" />
+      ) : (
+        <ImageOff className="absolute inset-0 m-auto h-4 w-4 text-muted-foreground" />
+      )}
+    </button>
+  );
+}
+
+/** Ventana desplegable con la foto y los datos del conejo */
+function ConejoPreviewModal({ conejo, onClose }: { conejo: Conejo; onClose: () => void }) {
+  const fotos = [conejo.fotoPrincipal, ...(conejo.fotosAdicionales || [])].filter(Boolean);
+  const [fotoActiva, setFotoActiva] = useState(0);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowRight" && fotos.length > 1) setFotoActiva((i) => (i + 1) % fotos.length);
+      if (e.key === "ArrowLeft" && fotos.length > 1) setFotoActiva((i) => (i - 1 + fotos.length) % fotos.length);
+    };
+    window.addEventListener("keydown", onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prevOverflow; };
+  }, [onClose, fotos.length]);
+
+  const formatoCLP = (v: number) =>
+    new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 }).format(v);
+
+  const datos: [string, ReactNode][] = [
+    ["ID", <span key="id" className="font-mono">{conejo.id}</span>],
+    ["Raza", conejo.raza],
+    ["Sexo", conejo.sexo],
+    ["Precio", formatoCLP(conejo.precio) + (conejo.tieneDescuento ? ` (-${conejo.porcentajeDescuento ?? 30}%)` : "")],
+    ["Nacimiento", conejo.fechaNacimiento],
+    ["Estado", conejo.disponibilidad],
+    ["Visible", conejo.visible ? "Sí" : "No"],
+  ];
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 animate-in fade-in"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Conejito ${conejo.nombre || conejo.id}`}
+    >
+      <div
+        className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-xl bg-background shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={onClose}
+          title="Cerrar"
+          className="absolute right-3 top-3 z-10 rounded-full bg-black/50 p-1.5 text-white hover:bg-black/70"
+        >
+          <X className="h-4 w-4" />
+        </button>
+
+        <div className="relative aspect-[4/3] w-full bg-muted">
+          {fotos.length > 0 ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={fotos[fotoActiva]} alt={conejo.nombre || conejo.id} className="h-full w-full object-contain" />
+          ) : (
+            <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
+              <ImageOff className="h-8 w-8" /> Sin foto
+            </div>
+          )}
+          {fotos.length > 1 && (
+            <>
+              <button type="button" onClick={() => setFotoActiva((i) => (i - 1 + fotos.length) % fotos.length)}
+                className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-1.5 text-white hover:bg-black/70" title="Anterior">
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+              <button type="button" onClick={() => setFotoActiva((i) => (i + 1) % fotos.length)}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-black/50 p-1.5 text-white hover:bg-black/70" title="Siguiente">
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            </>
+          )}
+        </div>
+
+        {fotos.length > 1 && (
+          <div className="flex gap-2 overflow-x-auto px-4 pt-3">
+            {fotos.map((f, i) => (
+              <button key={f + i} type="button" onClick={() => setFotoActiva(i)}
+                className={cn("h-14 w-14 shrink-0 overflow-hidden rounded-md border-2", i === fotoActiva ? "border-primary" : "border-transparent opacity-70 hover:opacity-100")}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={f} alt={`Foto ${i + 1}`} className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="p-4 space-y-3">
+          <h3 className="text-lg font-bold text-foreground">{conejo.nombre || conejo.id}</h3>
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+            {datos.map(([k, v]) => (
+              <div key={k} className="flex gap-1.5">
+                <dt className="text-muted-foreground">{k}:</dt>
+                <dd className="font-medium text-foreground">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 interface AdminConejoListProps {
   conejos: Conejo[];
@@ -29,6 +151,7 @@ export default function AdminConejoList({
   const [updatingVisible, setUpdatingVisible] = useState<string | null>(null);
   const [updatingDisponibilidad, setUpdatingDisponibilidad] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [conejoPreview, setConejoPreview] = useState<Conejo | null>(null);
   const itemsPerPage = 10;
 
   const filteredConejos = useMemo(() =>
@@ -150,7 +273,7 @@ export default function AdminConejoList({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-muted/40">
-                {["ID", "Raza", "Sexo", "Precio", "Nacimiento", "Estado", "Tipo", "Visible", ""].map((h) => (
+                {["Foto", "ID", "Raza", "Sexo", "Precio", "Nacimiento", "Estado", "Tipo", "Visible", ""].map((h) => (
                   <th key={h} className="px-4 py-3 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
                     {h}
                   </th>
@@ -160,11 +283,17 @@ export default function AdminConejoList({
             <tbody>
               {paginatedConejos.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-muted-foreground">No se encontraron conejitos</td>
+                  <td colSpan={10} className="py-12 text-center text-muted-foreground">No se encontraron conejitos</td>
                 </tr>
               ) : paginatedConejos.map((c) => (
                 <tr key={c.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
-                  <td className="px-4 py-3 font-mono font-semibold text-foreground">{c.id}</td>
+                  <td className="px-4 py-2">
+                    <Miniatura conejo={c} onClick={() => setConejoPreview(c)} />
+                  </td>
+                  <td className="px-4 py-3 font-mono font-semibold text-foreground">
+                    {c.id}
+                    {c.nombre && <span className="block font-sans text-xs font-normal text-muted-foreground">{c.nombre}</span>}
+                  </td>
                   <td className="px-4 py-3 text-foreground">{c.raza}</td>
                   <td className="px-4 py-3 text-muted-foreground">{c.sexo}</td>
                   <td className="px-4 py-3 font-semibold text-primary">
@@ -193,6 +322,9 @@ export default function AdminConejoList({
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-1.5">
+                      <Button variant="outline" size="icon" onClick={() => setConejoPreview(c)} title="Ver conejito">
+                        <ScanSearch className="h-4 w-4" />
+                      </Button>
                       <Button
                         variant="outline" size="icon"
                         onClick={() => handleToggleDisponibilidad(c)}
@@ -232,11 +364,18 @@ export default function AdminConejoList({
           ) : paginatedConejos.map((c) => (
             <div key={c.id} className="p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-mono font-bold text-foreground">{c.id}</p>
-                  <p className="text-sm text-muted-foreground">{c.raza} · {c.sexo}</p>
+                <div className="flex items-start gap-3">
+                  <Miniatura conejo={c} size="h-14 w-14" onClick={() => setConejoPreview(c)} />
+                  <div>
+                    <p className="font-mono font-bold text-foreground">{c.id}</p>
+                    {c.nombre && <p className="text-xs text-muted-foreground">{c.nombre}</p>}
+                    <p className="text-sm text-muted-foreground">{c.raza} · {c.sexo}</p>
+                  </div>
                 </div>
                 <div className="flex gap-1.5 flex-wrap justify-end">
+                  <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setConejoPreview(c)} title="Ver conejito">
+                    <ScanSearch className="h-3.5 w-3.5" />
+                  </Button>
                   <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleToggleDisponibilidad(c)} disabled={updatingDisponibilidad === c.id} title={c.disponibilidad === "Disponible" ? "Marcar no disponible" : "Marcar disponible"}>
                     {updatingDisponibilidad === c.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : c.disponibilidad === "Disponible" ? <XCircle className="h-3.5 w-3.5 text-destructive" /> : <CheckCircle2 className="h-3.5 w-3.5 text-primary" />}
                   </Button>
@@ -294,6 +433,14 @@ export default function AdminConejoList({
           </div>
         )}
       </CardContent>
+
+      {conejoPreview && (
+        <ConejoPreviewModal
+          key={conejoPreview.id}
+          conejo={conejoPreview}
+          onClose={() => setConejoPreview(null)}
+        />
+      )}
     </Card>
   );
 }
