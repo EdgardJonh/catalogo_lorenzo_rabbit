@@ -1,7 +1,8 @@
 "use client";
 import { adminFetch } from "@/lib/adminFetch";
-import { useState, useEffect } from "react";
-import { Gestacion, Cruza } from "../../../lib/supabase";
+import { useState, useEffect, useMemo } from "react";
+import { Gestacion, Cruza, Conejo } from "../../../lib/supabase";
+import { itemsCruzas, OpcionCruza } from "./cruzaOpciones";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +16,7 @@ import { X, Save, Loader2, AlertCircle } from "lucide-react";
 interface AdminGestacionFormProps {
   gestacion: Gestacion | null;
   cruzas: Cruza[];
+  conejos: Conejo[];
   onSave: () => void;
   onCancel: () => void;
 }
@@ -26,8 +28,9 @@ const convertDMYToYMD = (dmy: string): string => {
   return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : dmy;
 };
 
-export default function AdminGestacionForm({ gestacion, cruzas, onSave, onCancel }: AdminGestacionFormProps) {
+export default function AdminGestacionForm({ gestacion, cruzas, conejos, onSave, onCancel }: AdminGestacionFormProps) {
   const [formData, setFormData] = useState({ id: "", idCruza: "", fechaColocarNidal: "", fechaEstimadaParto: "", observaciones: "" });
+  const conejosMap = useMemo(() => new Map(conejos.map((c) => [c.id, c])), [conejos]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -94,10 +97,12 @@ export default function AdminGestacionForm({ gestacion, cruzas, onSave, onCancel
             </div>
             <div className="space-y-2">
               <Label>Cruza <span className="text-destructive">*</span></Label>
-              <Select value={formData.idCruza} onValueChange={(v) => set("idCruza", v)}>
-                <SelectTrigger className="w-full"><SelectValue placeholder="Selecciona una cruza" /></SelectTrigger>
+              <Select value={formData.idCruza || null} onValueChange={(v) => set("idCruza", v as string | null)} items={itemsCruzas(cruzas, conejosMap)}>
+                <SelectTrigger className="w-full"><SelectValue placeholder="Selecciona una cruza" className="truncate" /></SelectTrigger>
                 <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegableAdmin}>
-                  {cruzas.map((c) => <SelectItem key={c.id} value={c.id}>{c.id} — {c.fechaCruza}</SelectItem>)}
+                  {cruzas.map((c) => (
+                    <SelectItem key={c.id} value={c.id} className="py-1.5"><OpcionCruza cruza={c} conejosMap={conejosMap} /></SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
               {cruzas.length === 0 && <p className="text-xs text-amber-500">No hay cruzas registradas</p>}
