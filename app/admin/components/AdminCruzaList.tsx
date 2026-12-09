@@ -36,7 +36,19 @@ export default function AdminCruzaList({ cruzas, conejos, loading, onEdit, onDel
 
   const getConejoInfo = (id: string) => {
     const c = conejosMap.get(id);
-    return c ? `${c.id} — ${c.raza}` : id;
+    return c ? `${c.nombre ?? ""} ${c.id} — ${c.raza}` : id;
+  };
+
+  /** Nombre del progenitor en negrita, con su ID y raza debajo */
+  const Progenitor = ({ id }: { id: string }) => {
+    const c = conejosMap.get(id);
+    if (!c) return <span className="font-mono text-muted-foreground">{id}</span>;
+    return (
+      <span className="inline-flex flex-col leading-tight align-top">
+        <span className="font-semibold text-foreground">{c.nombre || <span className="italic font-normal text-muted-foreground">Sin nombre</span>}</span>
+        <span className="text-xs text-muted-foreground"><span className="font-mono">{c.id}</span> · {c.raza}</span>
+      </span>
+    );
   };
 
   const filteredCruzas = useMemo(() => {
@@ -78,7 +90,7 @@ export default function AdminCruzaList({ cruzas, conejos, loading, onEdit, onDel
         <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-            <Input placeholder="Buscar por ID, padre, madre o estado..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-9" />
+            <Input placeholder="Buscar por ID, nombre del padre/madre o estado..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-9" />
           </div>
           <div className="flex items-center gap-3">
             <span className="text-sm text-muted-foreground">{filteredCruzas.length} cruzas</span>
@@ -106,8 +118,8 @@ export default function AdminCruzaList({ cruzas, conejos, loading, onEdit, onDel
               ) : paginatedCruzas.map((c) => (
                 <tr key={c.id} className="border-b border-border/50 hover:bg-muted/30 transition-colors">
                   <td className="px-4 py-3 font-mono font-semibold text-foreground">{c.id}</td>
-                  <td className="px-4 py-3 text-foreground">{getConejoInfo(c.idPadre)}</td>
-                  <td className="px-4 py-3 text-foreground">{getConejoInfo(c.idMadre)}</td>
+                  <td className="px-4 py-3"><Progenitor id={c.idPadre} /></td>
+                  <td className="px-4 py-3"><Progenitor id={c.idMadre} /></td>
                   <td className="px-4 py-3 text-muted-foreground">{c.fechaCruza}</td>
                   <td className="px-4 py-3 text-muted-foreground">{c.fechaPartoEsperado || "—"}</td>
                   <td className="px-4 py-3 text-muted-foreground">{c.fechaPartoReal || "—"}</td>
@@ -145,8 +157,8 @@ export default function AdminCruzaList({ cruzas, conejos, loading, onEdit, onDel
                 </div>
               </div>
               <div className="space-y-1 text-sm">
-                <div><span className="text-muted-foreground">Padre: </span><span className="text-foreground">{getConejoInfo(c.idPadre)}</span></div>
-                <div><span className="text-muted-foreground">Madre: </span><span className="text-foreground">{getConejoInfo(c.idMadre)}</span></div>
+                <div className="flex gap-1.5"><span className="text-muted-foreground">Padre:</span><Progenitor id={c.idPadre} /></div>
+                <div className="flex gap-1.5"><span className="text-muted-foreground">Madre:</span><Progenitor id={c.idMadre} /></div>
                 <div><span className="text-muted-foreground">Fecha Cruza: </span><span className="text-foreground">{c.fechaCruza}</span></div>
                 {c.fechaPartoEsperado && <div><span className="text-muted-foreground">Parto Esperado: </span><span className="text-foreground">{c.fechaPartoEsperado}</span></div>}
                 {c.fechaPartoReal && <div><span className="text-muted-foreground">Parto Real: </span><span className="text-foreground">{c.fechaPartoReal}</span></div>}
