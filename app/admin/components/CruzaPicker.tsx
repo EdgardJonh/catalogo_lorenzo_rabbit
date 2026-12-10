@@ -34,6 +34,11 @@ interface CruzaPickerProps {
   esPendiente: (c: Cruza) => boolean;
   /** Texto del filtro por defecto, ej. "Sin gestación" */
   etiquetaPendientes: string;
+  /**
+   * "desplegable" (por defecto): campo que se abre con el buscador.
+   * "lista": buscador y tarjetas siempre visibles, sin campo cerrado.
+   */
+  modo?: "desplegable" | "lista";
 }
 
 /**
@@ -43,14 +48,18 @@ interface CruzaPickerProps {
  * - Por defecto muestra solo las pendientes; "Todas" muestra el resto.
  * - Teclado: ↑ ↓ para moverse, Enter para elegir, Esc para cerrar.
  */
-export default function CruzaPicker({ cruzas, conejosMap, value, onChange, esPendiente, etiquetaPendientes }: CruzaPickerProps) {
+export default function CruzaPicker({ cruzas, conejosMap, value, onChange, esPendiente, etiquetaPendientes, modo = "desplegable" }: CruzaPickerProps) {
+  const enLista = modo === "lista";
   const [abierto, setAbierto] = useState(false);
+  const mostrarPanel = enLista || abierto;
   const [busqueda, setBusqueda] = useState("");
   const [soloPendientes, setSoloPendientes] = useState(true);
   const [activo, setActivo] = useState(0);
   const contenedorRef = useRef<HTMLDivElement>(null);
   const buscadorRef = useRef<HTMLInputElement>(null);
   const listaRef = useRef<HTMLUListElement>(null);
+  // Solo desplazar la lista cuando el usuario navega con el teclado (evita mover la página al cargar)
+  const porTeclado = useRef(false);
 
   const seleccionada = cruzas.find((c) => c.id === value) ?? null;
 
@@ -79,44 +88,49 @@ export default function CruzaPicker({ cruzas, conejosMap, value, onChange, esPen
 
   // Al abrir: enfocar el buscador
   useEffect(() => {
-    if (abierto) { setActivo(0); buscadorRef.current?.focus(); }
-  }, [abierto]);
+    if (abierto && !enLista) { setActivo(0); buscadorRef.current?.focus(); }
+  }, [abierto, enLista]);
 
   useEffect(() => { setActivo(0); }, [busqueda, soloPendientes]);
 
   // Cerrar al hacer clic fuera
   useEffect(() => {
-    if (!abierto) return;
+    if (!abierto || enLista) return;
     const onDown = (e: MouseEvent) => {
       if (!contenedorRef.current?.contains(e.target as Node)) setAbierto(false);
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-  }, [abierto]);
+  }, [abierto, enLista]);
 
   // Mantener visible la opción activa al moverse con el teclado
   useEffect(() => {
+    if (!porTeclado.current) return;
+    porTeclado.current = false;
     listaRef.current?.querySelector<HTMLElement>(`[data-index="${activo}"]`)?.scrollIntoView({ block: "nearest" });
   }, [activo]);
 
   const elegir = (c: Cruza) => {
     onChange(c.id);
-    setAbierto(false);
-    setBusqueda("");
+    if (!enLista) { setAbierto(false); setBusqueda(""); }
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") porTeclado.current = true;
     if (e.key === "ArrowDown") { e.preventDefault(); setActivo((i) => Math.min(i + 1, visibles.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActivo((i) => Math.max(i - 1, 0)); }
     else if (e.key === "Enter") { e.preventDefault(); if (visibles[activo]) elegir(visibles[activo]); }
-    else if (e.key === "Escape") { e.preventDefault(); setAbierto(false); }
+    else if (e.key === "Escape") { e.preventDefault(); if (enLista) setBusqueda(""); else setAbierto(false); }
   };
 
   /** Foto redonda de la madre (o un ♀ si no tiene foto) */
   const FotoMadre = ({ c }: { c: Cruza }) => {
     const madre = conejosMap.get(c.idMadre);
     return (
-      <span className="relative flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-rose-50 text-xs text-rose-400">
+      <span className={cn(
+        "relative flex shrink-0 items-center justify-center overflow-hidden border border-border bg-rose-50 text-rose-400",
+        enLista ? "h-12 w-12 rounded-xl text-base" : "h-8 w-8 rounded-full text-xs"
+      )}>
         {madre?.fotoPrincipal ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={madre.fotoPrincipal} alt={`Madre: ${madre.nombre || madre.id}`} loading="lazy" className="h-full w-full object-cover" />
@@ -138,7 +152,8 @@ export default function CruzaPicker({ cruzas, conejosMap, value, onChange, esPen
 
   return (
     <div ref={contenedorRef} className="relative">
-      {/* Campo cerrado */}
+      {/* Campo cerrado (solo en modo desplegable) */}
+      {!enLista && (
       <button
         type="button"
         onClick={() => setAbierto((v) => !v)}
@@ -160,12 +175,13 @@ export default function CruzaPicker({ cruzas, conejosMap, value, onChange, esPen
         )}
         <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", abierto && "rotate-180")} />
       </button>
+      )}
 
       {/* Panel con buscador: va en el flujo (no flotante) porque la Card del formulario
           tiene overflow-hidden y recortaría un panel absoluto */}
-      {abierto && (
-        <div className="mt-1 rounded-lg border border-border bg-popover text-sm text-popover-foreground shadow-lg">
-          <div className="space-y-2 border-b border-border p-2">
+      {mostrarPanel && (
+        <div className={cn("text-sm text-popover-foreground", !enLista && "mt-1 rounded-lg border border-border bg-popover shadow-lg")}>
+          <div className={cn("space-y-2", enLista ? "pb-3" : "border-b border-border p-2")}>
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
@@ -175,10 +191,13 @@ export default function CruzaPicker({ cruzas, conejosMap, value, onChange, esPen
                 onKeyDown={onKeyDown}
                 placeholder="Nombre de la madre o padre, ID o fecha…"
                 role="combobox"
-                aria-expanded="true"
+                aria-expanded={mostrarPanel}
                 aria-controls="cruza-picker-lista"
                 aria-activedescendant={visibles[activo] ? `cruza-op-${visibles[activo].id}` : undefined}
-                className="h-9 w-full rounded-md border border-input bg-background pl-8 pr-8 text-sm text-foreground placeholder:text-muted-foreground outline-none focus-visible:border-ring"
+                className={cn(
+                  "w-full border border-input bg-background pl-8 pr-8 text-sm text-foreground placeholder:text-muted-foreground outline-none focus-visible:border-ring",
+                  enLista ? "h-10 rounded-xl focus-visible:ring-3 focus-visible:ring-violet-200" : "h-9 rounded-md"
+                )}
               />
               {busqueda && (
                 <button type="button" onClick={() => { setBusqueda(""); buscadorRef.current?.focus(); }} title="Limpiar búsqueda"
@@ -195,7 +214,8 @@ export default function CruzaPicker({ cruzas, conejosMap, value, onChange, esPen
                 ].map(({ v, label }) => (
                   <button key={String(v)} type="button" onClick={() => setSoloPendientes(v)}
                     className={cn("rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors",
-                      soloPendientes === v ? "border-primary bg-primary text-primary-foreground" : "border-border text-muted-foreground hover:text-foreground")}>
+                      soloPendientes === v
+                        ? (enLista ? "border-violet-500 bg-violet-500 text-white" : "border-primary bg-primary text-primary-foreground") : "border-border text-muted-foreground hover:text-foreground")}>
                     {label}
                   </button>
                 ))}
@@ -204,7 +224,7 @@ export default function CruzaPicker({ cruzas, conejosMap, value, onChange, esPen
             </div>
           </div>
 
-          <ul ref={listaRef} id="cruza-picker-lista" role="listbox" className="max-h-72 overflow-y-auto p-1">
+          <ul ref={listaRef} id="cruza-picker-lista" role="listbox" className={cn("overflow-y-auto", enLista ? "max-h-[22rem] space-y-1.5 pr-1" : "max-h-72 p-1")}>
             {visibles.length === 0 ? (
               <li className="px-3 py-6 text-center text-muted-foreground">
                 {cruzas.length === 0 ? "No hay cruzas registradas" : "Ninguna cruza coincide"}
@@ -227,9 +247,10 @@ export default function CruzaPicker({ cruzas, conejosMap, value, onChange, esPen
                   onMouseDown={(ev) => ev.preventDefault()}
                   onClick={() => elegir(c)}
                   className={cn(
-                    "flex cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-2",
-                    i === activo && "bg-accent",
-                    c.id === value && "ring-1 ring-primary/40"
+                    "flex cursor-pointer items-center justify-between gap-2 transition-colors",
+                    enLista
+                      ? cn("rounded-2xl p-2", c.id === value ? "bg-violet-100 ring-1 ring-violet-300" : i === activo ? "bg-muted/70" : "")
+                      : cn("rounded-md px-2.5 py-2", i === activo && "bg-accent", c.id === value && "ring-1 ring-primary/40")
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
