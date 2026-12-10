@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2, Save, CalendarDays } from "lucide-react";
+import { Loader2, Save, CalendarDays, Mail, Send } from "lucide-react";
 import { toast } from "sonner";
 import { adminFetch } from "@/lib/adminFetch";
 
@@ -17,6 +17,21 @@ export default function AdminConfiguracion({ supabase }: AdminConfiguracionProps
   const [fecha, setFecha] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+
+  const enviarPrueba = async () => {
+    setEnviando(true);
+    try {
+      const res = await adminFetch("/api/recordatorios?prueba=1");
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error);
+      toast.success(json.alertas ? `Correo enviado con ${json.alertas} recordatorios` : "Correo de prueba enviado (hoy no hay recordatorios)");
+    } catch (e: any) {
+      toast.error("No se pudo enviar: " + e.message);
+    } finally {
+      setEnviando(false);
+    }
+  };
 
   useEffect(() => {
     const cargar = async () => {
@@ -57,6 +72,7 @@ export default function AdminConfiguracion({ supabase }: AdminConfiguracionProps
   };
 
   return (
+    <div className="space-y-6">
     <Card className="max-w-xl">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
@@ -102,5 +118,24 @@ export default function AdminConfiguracion({ supabase }: AdminConfiguracionProps
         )}
       </CardContent>
     </Card>
+
+    <Card className="max-w-xl">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Mail className="h-5 w-5 text-primary" />
+          Recordatorios por correo
+        </CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Cada mañana llega un correo con los partos y nidales de hoy y mañana. Si no hay nada pendiente, no se envía.
+        </p>
+      </CardHeader>
+      <CardContent>
+        <Button type="button" variant="outline" disabled={enviando} onClick={enviarPrueba}>
+          {enviando ? <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> : <Send className="h-4 w-4 mr-1.5" />}
+          Enviar correo de prueba
+        </Button>
+      </CardContent>
+    </Card>
+    </div>
   );
 }

@@ -1,5 +1,23 @@
-import { Conejo, Cruza, Gestacion, Parto } from "@/lib/supabase";
-import { convertDMYToYMD, sumarDias } from "./formDesign";
+/**
+ * Cálculos de crianza (preñeces en curso y recordatorios).
+ * Sin dependencias de UI: lo usan el panel y la ruta del correo diario.
+ */
+import type { Conejo, Cruza, Gestacion, Parto } from "@/lib/supabase";
+
+/** "DD-MM-YYYY" o "YYYY-MM-DD" → "YYYY-MM-DD" */
+const convertDMYToYMD = (fecha: string): string => {
+  if (!fecha) return "";
+  if (/^\d{4}-\d{2}-\d{2}/.test(fecha)) return fecha.slice(0, 10);
+  const p = fecha.split("-");
+  return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : fecha;
+};
+
+/** Suma días a una fecha "YYYY-MM-DD" */
+export const sumarDias = (iso: string, dias: number) => {
+  const [y, m, d] = iso.split("-").map(Number);
+  const f = new Date(Date.UTC(y, m - 1, d + dias));
+  return f.toISOString().slice(0, 10);
+};
 
 export const DIAS_NIDAL = 28;
 export const DIAS_PARTO = 31;
@@ -25,7 +43,7 @@ const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "o
 const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 export const fechaCorta = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
-  return `${DIAS[new Date(y, m - 1, d).getDay()]} ${d} ${MESES[m - 1]}`;
+  return `${DIAS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} ${MESES[m - 1]}`;
 };
 
 /** "Hoy", "Mañana", "En 3 días", "Hace 2 días" */
