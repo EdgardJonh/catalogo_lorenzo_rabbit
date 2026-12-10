@@ -1,14 +1,12 @@
 "use client";
 import { adminFetch } from "@/lib/adminFetch";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Parto, Cruza, Conejo } from "../../../lib/supabase";
-import { itemsCruzas, OpcionCruza } from "./cruzaOpciones";
+import CruzaPicker from "./CruzaPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { listaDesplegableAdmin } from "./selectStyles";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 import { X, Save, Loader2, AlertCircle } from "lucide-react";
@@ -17,6 +15,7 @@ interface AdminPartoFormProps {
   parto: Parto | null;
   cruzas: Cruza[];
   conejos: Conejo[];
+  partos: Parto[];
   onSave: () => void;
   onCancel: () => void;
 }
@@ -28,9 +27,20 @@ const convertDMYToYMD = (dmy: string): string => {
   return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : dmy;
 };
 
-export default function AdminPartoForm({ parto, cruzas, conejos, onSave, onCancel }: AdminPartoFormProps) {
+export default function AdminPartoForm({ parto, cruzas, conejos, partos, onSave, onCancel }: AdminPartoFormProps) {
   const [formData, setFormData] = useState({ id: "", idCruza: "", fechaParto: "", gazaposTotales: "", gazaposVivos: "", observaciones: "" });
   const conejosMap = useMemo(() => new Map(conejos.map((c) => [c.id, c])), [conejos]);
+
+  // Pendiente = cruza no cancelada que aún no tiene parto registrado.
+  // Al editar, la cruza de este parto sigue contando como pendiente.
+  const cruzasConParto = useMemo(
+    () => new Set(partos.filter((p) => p.id !== parto?.id).map((p) => p.idCruza)),
+    [partos, parto]
+  );
+  const esPendiente = useCallback(
+    (c: Cruza) => c.estado !== "cancelada" && !cruzasConParto.has(c.id),
+    [cruzasConParto]
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -97,17 +107,16 @@ export default function AdminPartoForm({ parto, cruzas, conejos, onSave, onCance
               <Label htmlFor="id">ID</Label>
               <Input id="id" value={formData.id} onChange={(e) => set("id", e.target.value)} disabled={!!parto} required />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 sm:col-span-2">
               <Label>Cruza <span className="text-destructive">*</span></Label>
-              <Select value={formData.idCruza || null} onValueChange={(v) => set("idCruza", v as string | null)} items={itemsCruzas(cruzas, conejosMap)}>
-                <SelectTrigger className="w-full"><SelectValue placeholder="Selecciona una cruza" className="truncate" /></SelectTrigger>
-                <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegableAdmin}>
-                  {cruzas.map((c) => (
-                    <SelectItem key={c.id} value={c.id} className="py-1.5"><OpcionCruza cruza={c} conejosMap={conejosMap} /></SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {cruzas.length === 0 && <p className="text-xs text-amber-500">No hay cruzas registradas</p>}
+              <CruzaPicker
+                cruzas={cruzas}
+                conejosMap={conejosMap}
+                value={formData.idCruza}
+                onChange={(id) => set("idCruza", id)}
+                esPendiente={esPendiente}
+                etiquetaPendientes="Sin parto"
+              />
             </div>
           </div>
 

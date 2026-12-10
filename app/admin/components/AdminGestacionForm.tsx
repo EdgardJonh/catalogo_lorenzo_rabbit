@@ -1,14 +1,12 @@
 "use client";
 import { adminFetch } from "@/lib/adminFetch";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Gestacion, Cruza, Conejo } from "../../../lib/supabase";
-import { itemsCruzas, OpcionCruza } from "./cruzaOpciones";
+import CruzaPicker from "./CruzaPicker";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { listaDesplegableAdmin } from "./selectStyles";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 import { X, Save, Loader2, AlertCircle } from "lucide-react";
@@ -17,6 +15,7 @@ interface AdminGestacionFormProps {
   gestacion: Gestacion | null;
   cruzas: Cruza[];
   conejos: Conejo[];
+  gestaciones: Gestacion[];
   onSave: () => void;
   onCancel: () => void;
 }
@@ -28,9 +27,20 @@ const convertDMYToYMD = (dmy: string): string => {
   return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : dmy;
 };
 
-export default function AdminGestacionForm({ gestacion, cruzas, conejos, onSave, onCancel }: AdminGestacionFormProps) {
+export default function AdminGestacionForm({ gestacion, cruzas, conejos, gestaciones, onSave, onCancel }: AdminGestacionFormProps) {
   const [formData, setFormData] = useState({ id: "", idCruza: "", fechaColocarNidal: "", fechaEstimadaParto: "", observaciones: "" });
   const conejosMap = useMemo(() => new Map(conejos.map((c) => [c.id, c])), [conejos]);
+
+  // Pendiente = cruza activa (no completada ni cancelada) que aún no tiene gestación.
+  // Al editar, la cruza de esta gestación sigue contando como pendiente.
+  const cruzasConGestacion = useMemo(
+    () => new Set(gestaciones.filter((g) => g.id !== gestacion?.id).map((g) => g.idCruza)),
+    [gestaciones, gestacion]
+  );
+  const esPendiente = useCallback(
+    (c: Cruza) => c.estado !== "cancelada" && c.estado !== "completada" && !cruzasConGestacion.has(c.id),
+    [cruzasConGestacion]
+  );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -95,17 +105,16 @@ export default function AdminGestacionForm({ gestacion, cruzas, conejos, onSave,
               <Label htmlFor="id">ID</Label>
               <Input id="id" value={formData.id} onChange={(e) => set("id", e.target.value)} disabled={!!gestacion} required />
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2 sm:col-span-2">
               <Label>Cruza <span className="text-destructive">*</span></Label>
-              <Select value={formData.idCruza || null} onValueChange={(v) => set("idCruza", v as string | null)} items={itemsCruzas(cruzas, conejosMap)}>
-                <SelectTrigger className="w-full"><SelectValue placeholder="Selecciona una cruza" className="truncate" /></SelectTrigger>
-                <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegableAdmin}>
-                  {cruzas.map((c) => (
-                    <SelectItem key={c.id} value={c.id} className="py-1.5"><OpcionCruza cruza={c} conejosMap={conejosMap} /></SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {cruzas.length === 0 && <p className="text-xs text-amber-500">No hay cruzas registradas</p>}
+              <CruzaPicker
+                cruzas={cruzas}
+                conejosMap={conejosMap}
+                value={formData.idCruza}
+                onChange={(id) => set("idCruza", id)}
+                esPendiente={esPendiente}
+                etiquetaPendientes="Sin gestación"
+              />
             </div>
           </div>
 

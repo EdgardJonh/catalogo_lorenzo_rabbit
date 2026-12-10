@@ -438,14 +438,14 @@ export default function AdminPage() {
               )}
               {showGestacionForm && (
                 <AdminGestacionForm
-                  gestacion={editingGestacion} cruzas={cruzas} conejos={conejos}
+                  gestacion={editingGestacion} cruzas={cruzas} conejos={conejos} gestaciones={gestaciones}
                   onSave={async () => { await loadGestaciones(); setShowGestacionForm(false); setEditingGestacion(null); }}
                   onCancel={() => { setShowGestacionForm(false); setEditingGestacion(null); }}
                 />
               )}
               {showPartoForm && (
                 <AdminPartoForm
-                  parto={editingParto} cruzas={cruzas} conejos={conejos}
+                  parto={editingParto} cruzas={cruzas} conejos={conejos} partos={partos}
                   onSave={async () => { await loadPartos(); setShowPartoForm(false); setEditingParto(null); }}
                   onCancel={() => { setShowPartoForm(false); setEditingParto(null); }}
                 />
