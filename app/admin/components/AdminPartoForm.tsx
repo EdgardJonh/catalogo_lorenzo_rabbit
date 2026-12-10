@@ -4,12 +4,11 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { Parto, Cruza, Conejo } from "../../../lib/supabase";
 import CruzaPicker from "./CruzaPicker";
 import CalendarioFecha from "./CalendarioFecha";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Separator } from "@/components/ui/separator";
-import { X, Save, Loader2, AlertCircle, Minus, Plus, CalendarDays } from "lucide-react";
+import { AlertCircle, Minus, Plus, CalendarDays, NotebookPen, Baby } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { EncabezadoFormulario, Seccion, PieFormulario, textareaSuave, convertDMYToYMD, aDMY } from "./formDesign";
 
 interface AdminPartoFormProps {
   parto: Parto | null;
@@ -19,16 +18,6 @@ interface AdminPartoFormProps {
   onSave: () => void;
   onCancel: () => void;
 }
-
-const convertDMYToYMD = (dmy: string): string => {
-  if (!dmy) return "";
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dmy)) return dmy;
-  const p = dmy.split("-");
-  return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : dmy;
-};
-
-/** "YYYY-MM-DD" → "DD-MM-YYYY" para mostrar */
-const aDMY = (iso: string) => (iso ? iso.split("-").reverse().join("-") : "");
 
 /** Tarjeta de color con un contador grande y botones − / + */
 function TarjetaContador({
@@ -140,20 +129,13 @@ export default function AdminPartoForm({ parto, cruzas, conejos, partos, onSave,
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <CardTitle>{parto ? "Editar Parto" : "Nuevo Parto"}</CardTitle>
-          <input
-            aria-label="ID del parto"
-            value={formData.id}
-            onChange={(e) => set("id", e.target.value)}
-            disabled={!!parto}
-            required
-            className="w-32 rounded-full bg-violet-100 px-3 py-1 font-mono text-xs font-semibold text-violet-700 outline-none focus-visible:ring-2 focus-visible:ring-violet-300 disabled:opacity-80"
-          />
-        </div>
-        <Button variant="ghost" size="icon" onClick={onCancel}><X className="h-4 w-4" /></Button>
-      </CardHeader>
+      <EncabezadoFormulario
+        titulo={parto ? "Editar Parto" : "Nuevo Parto"}
+        id={formData.id}
+        onIdChange={(v) => set("id", v)}
+        idEditable={!parto}
+        onCancel={onCancel}
+      />
       <CardContent>
         <form onSubmit={handleSubmit} className="space-y-6">
           {error && (
@@ -165,10 +147,7 @@ export default function AdminPartoForm({ parto, cruzas, conejos, partos, onSave,
 
           {/* Cruza (izquierda) + calendario (derecha) */}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-            <section className="lg:col-span-3">
-              <h3 className="mb-3 text-lg font-bold text-foreground">
-                Cruza <span className="text-destructive">*</span>
-              </h3>
+            <Seccion titulo="Cruza" requerido className="lg:col-span-3">
               <CruzaPicker
                 modo="lista"
                 cruzas={cruzas}
@@ -178,13 +157,9 @@ export default function AdminPartoForm({ parto, cruzas, conejos, partos, onSave,
                 esPendiente={esPendiente}
                 etiquetaPendientes="Sin parto"
               />
-            </section>
+            </Seccion>
 
-            <section className="rounded-2xl border border-border bg-muted/30 p-4 lg:col-span-2">
-              <h3 className="mb-3 flex items-center gap-2 text-lg font-bold text-foreground">
-                <CalendarDays className="h-5 w-5 text-violet-500" />
-                Fecha de parto <span className="text-destructive">*</span>
-              </h3>
+            <Seccion titulo="Fecha de parto" icono={<CalendarDays />} requerido panel className="lg:col-span-2">
               <CalendarioFecha
                 value={formData.fechaParto}
                 onChange={(iso) => set("fechaParto", iso)}
@@ -204,12 +179,11 @@ export default function AdminPartoForm({ parto, cruzas, conejos, partos, onSave,
                   </button>
                 )}
               </div>
-            </section>
+            </Seccion>
           </div>
 
           {/* Gazapos: tarjetas de color */}
-          <section>
-            <h3 className="mb-3 text-lg font-bold text-foreground">Gazapos</h3>
+          <Seccion titulo="Gazapos" icono={<Baby />}>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <TarjetaContador
                 titulo="Totales"
@@ -236,27 +210,20 @@ export default function AdminPartoForm({ parto, cruzas, conejos, partos, onSave,
             {vivosExcedenTotales && (
               <p className="mt-2 text-xs text-destructive">Los gazapos vivos no pueden ser más que los totales.</p>
             )}
-          </section>
+          </Seccion>
 
-          <section className="space-y-2">
-            <h3 className="text-lg font-bold text-foreground">Observaciones</h3>
+          <Seccion titulo="Observaciones" icono={<NotebookPen />}>
             <textarea
               id="observaciones"
               value={formData.observaciones}
               onChange={(e) => set("observaciones", e.target.value)}
               rows={3}
               placeholder="Notas sobre este parto..."
-              className="w-full resize-none rounded-2xl border border-input bg-background px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors focus-visible:border-violet-400 focus-visible:ring-3 focus-visible:ring-violet-200"
+              className={textareaSuave}
             />
-          </section>
+          </Seccion>
 
-          <Separator />
-          <div className="flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>
-            <Button type="submit" disabled={loading} className="bg-violet-600 text-white hover:bg-violet-700">
-              {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Guardando...</> : <><Save className="h-4 w-4 mr-2" />Guardar Parto</>}
-            </Button>
-          </div>
+          <PieFormulario guardando={loading} textoGuardar="Guardar Parto" onCancel={onCancel} />
         </form>
       </CardContent>
     </Card>

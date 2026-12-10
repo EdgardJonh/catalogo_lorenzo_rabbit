@@ -3,13 +3,14 @@ import { adminFetch } from "@/lib/adminFetch";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Gestacion, Cruza, Conejo } from "../../../lib/supabase";
 import CruzaPicker from "./CruzaPicker";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CalendarioVariasFechas } from "./CalendarioFecha";
+import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Separator } from "@/components/ui/separator";
-import { X, Save, Loader2, AlertCircle } from "lucide-react";
+import { AlertCircle, CalendarDays, NotebookPen, Sparkles } from "lucide-react";
+import {
+  EncabezadoFormulario, Seccion, PieFormulario, textareaSuave,
+  convertDMYToYMD, sumarDias,
+} from "./formDesign";
 
 interface AdminGestacionFormProps {
   gestacion: Gestacion | null;
@@ -20,12 +21,9 @@ interface AdminGestacionFormProps {
   onCancel: () => void;
 }
 
-const convertDMYToYMD = (dmy: string): string => {
-  if (!dmy) return "";
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dmy)) return dmy;
-  const p = dmy.split("-");
-  return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : dmy;
-};
+/** Días desde la cruza para sugerir fechas (gestación promedio de una coneja) */
+const DIAS_NIDAL = 28;
+const DIAS_PARTO = 31;
 
 export default function AdminGestacionForm({ gestacion, cruzas, conejos, gestaciones, onSave, onCancel }: AdminGestacionFormProps) {
   const [formData, setFormData] = useState({ id: "", idCruza: "", fechaColocarNidal: "", fechaEstimadaParto: "", observaciones: "" });
@@ -59,6 +57,15 @@ export default function AdminGestacionForm({ gestacion, cruzas, conejos, gestaci
 
   const set = (field: string, value: string | null) => setFormData((prev) => ({ ...prev, [field]: value ?? "" }));
 
+  const cruzaElegida = cruzas.find((c) => c.id === formData.idCruza) ?? null;
+  const fechaCruza = cruzaElegida?.fechaCruza ? convertDMYToYMD(cruzaElegida.fechaCruza) : null;
+  const sugerencia = fechaCruza
+    ? { nidal: sumarDias(fechaCruza, DIAS_NIDAL), parto: sumarDias(fechaCruza, DIAS_PARTO) }
+    : null;
+  const sugerenciaAplicada = sugerencia
+    && formData.fechaColocarNidal === sugerencia.nidal
+    && formData.fechaEstimadaParto === sugerencia.parto;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -87,12 +94,15 @@ export default function AdminGestacionForm({ gestacion, cruzas, conejos, gestaci
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>{gestacion ? "Editar Gestación" : "Nueva Gestación"}</CardTitle>
-        <Button variant="ghost" size="icon" onClick={onCancel}><X className="h-4 w-4" /></Button>
-      </CardHeader>
+      <EncabezadoFormulario
+        titulo={gestacion ? "Editar Gestación" : "Nueva Gestación"}
+        id={formData.id}
+        onIdChange={(v) => set("id", v)}
+        idEditable={!gestacion}
+        onCancel={onCancel}
+      />
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-6">
           {error && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
@@ -100,14 +110,11 @@ export default function AdminGestacionForm({ gestacion, cruzas, conejos, gestaci
             </Alert>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="id">ID</Label>
-              <Input id="id" value={formData.id} onChange={(e) => set("id", e.target.value)} disabled={!!gestacion} required />
-            </div>
-            <div className="space-y-2 sm:col-span-2">
-              <Label>Cruza <span className="text-destructive">*</span></Label>
+          {/* Cruza (izquierda) + fechas (derecha) */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+            <Seccion titulo="Cruza" requerido className="lg:col-span-3">
               <CruzaPicker
+                modo="lista"
                 cruzas={cruzas}
                 conejosMap={conejosMap}
                 value={formData.idCruza}
@@ -115,41 +122,49 @@ export default function AdminGestacionForm({ gestacion, cruzas, conejos, gestaci
                 esPendiente={esPendiente}
                 etiquetaPendientes="Sin gestación"
               />
-            </div>
+            </Seccion>
+
+            <Seccion titulo="Fechas" icono={<CalendarDays />} panel className="lg:col-span-2">
+              <CalendarioVariasFechas
+                campos={[
+                  { clave: "nidal", etiqueta: "Colocar nidal", valor: formData.fechaColocarNidal, onChange: (v) => set("fechaColocarNidal", v), clase: "bg-amber-100 text-amber-700 ring-1 ring-amber-300" },
+                  { clave: "parto", etiqueta: "Parto estimado", valor: formData.fechaEstimadaParto, onChange: (v) => set("fechaEstimadaParto", v), clase: "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-300" },
+                ]}
+                referencias={fechaCruza ? [{ iso: fechaCruza, etiqueta: "Cruza", clase: "bg-pink-100 text-pink-700 ring-1 ring-pink-300" }] : []}
+              />
+              <div className="mt-3 border-t border-border pt-3">
+                {sugerencia && !sugerenciaAplicada ? (
+                  <button
+                    type="button"
+                    onClick={() => setFormData((prev) => ({ ...prev, fechaColocarNidal: sugerencia.nidal, fechaEstimadaParto: sugerencia.parto }))}
+                    className="flex w-full items-center justify-center gap-1.5 rounded-full bg-violet-100 px-3 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-200"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Sugerir según la cruza (nidal +{DIAS_NIDAL} días, parto +{DIAS_PARTO} días)
+                  </button>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    {sugerencia
+                      ? "Fechas sugeridas según la fecha de cruza. Puedes cambiarlas en el calendario."
+                      : "Elige una cruza para sugerir las fechas. Si las dejas vacías, el trigger de Supabase puede calcularlas."}
+                  </p>
+                )}
+              </div>
+            </Seccion>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="fechaColocarNidal">Fecha para colocar nidal</Label>
-              <Input id="fechaColocarNidal" type="date" value={formData.fechaColocarNidal} onChange={(e) => set("fechaColocarNidal", e.target.value)} />
-              <p className="text-xs text-muted-foreground">Se calcula automáticamente si tienes el trigger de Supabase activo</p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="fechaEstimadaParto">Fecha estimada de parto</Label>
-              <Input id="fechaEstimadaParto" type="date" value={formData.fechaEstimadaParto} onChange={(e) => set("fechaEstimadaParto", e.target.value)} />
-              <p className="text-xs text-muted-foreground">Se calcula automáticamente si tienes el trigger de Supabase activo</p>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="observaciones">Observaciones</Label>
+          <Seccion titulo="Observaciones" icono={<NotebookPen />}>
             <textarea
               id="observaciones"
               value={formData.observaciones}
               onChange={(e) => set("observaciones", e.target.value)}
               rows={3}
               placeholder="Notas sobre esta gestación..."
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring resize-none"
+              className={textareaSuave}
             />
-          </div>
+          </Seccion>
 
-          <Separator />
-          <div className="flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>
-            <Button type="submit" disabled={loading}>
-              {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Guardando...</> : <><Save className="h-4 w-4 mr-2" />Guardar Gestación</>}
-            </Button>
-          </div>
+          <PieFormulario guardando={loading} textoGuardar="Guardar Gestación" onCancel={onCancel} />
         </form>
       </CardContent>
     </Card>

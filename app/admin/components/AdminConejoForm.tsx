@@ -1,21 +1,18 @@
 "use client";
 import { adminFetch } from "@/lib/adminFetch";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { Conejo, Cruza } from "../../../lib/supabase";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { listaDesplegableAdmin } from "./selectStyles";
-import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
-import { X, Save, Camera, FolderOpen, Trash2, Loader2 } from "lucide-react";
+import { Camera, FolderOpen, Trash2, Rabbit, Tag, CalendarDays, Users, Image as ImageIcon } from "lucide-react";
 import Image from "next/image";
 import { toast } from "sonner";
+import CruzaPicker from "./CruzaPicker";
+import CalendarioFecha from "./CalendarioFecha";
+import { EncabezadoFormulario, Seccion, Etiqueta, Pastillas, PieFormulario, campoSuave, aDMY } from "./formDesign";
 
-const SIN_CAMADA = "__sin_camada__";
+const RAZAS = ["Mini Lop", "Fuzzy Lop", "Holland Lop"];
 
 interface AdminConejoFormProps {
   conejo: Conejo | null;
@@ -37,10 +34,10 @@ const convertDMYToYMD = (dmy: string): string => {
 };
 
 const CATEGORIAS = [
-  { value: "ventas",      label: "Ventas",      emoji: "🛒", active: "bg-blue-500 text-white border-blue-600 shadow-md" },
-  { value: "reproductor", label: "Reproductor", emoji: "🐇", active: "bg-violet-500 text-white border-violet-600 shadow-md" },
-  { value: "padre",       label: "Padre",       emoji: "♂️", active: "bg-emerald-500 text-white border-emerald-600 shadow-md" },
-  { value: "madre",       label: "Madre",       emoji: "♀️", active: "bg-rose-500 text-white border-rose-600 shadow-md" },
+  { value: "ventas",      label: "Ventas",      emoji: "🛒", active: "bg-blue-500 text-white border-blue-600 shadow-lg shadow-blue-500/25" },
+  { value: "reproductor", label: "Reproductor", emoji: "🐇", active: "bg-violet-500 text-white border-violet-600 shadow-lg shadow-violet-500/25" },
+  { value: "padre",       label: "Padre",       emoji: "♂️", active: "bg-emerald-500 text-white border-emerald-600 shadow-lg shadow-emerald-500/25" },
+  { value: "madre",       label: "Madre",       emoji: "♀️", active: "bg-rose-500 text-white border-rose-600 shadow-lg shadow-rose-500/25" },
 ] as const;
 
 export default function AdminConejoForm({ conejo, cruzas, conejos, onSave, onCancel }: AdminConejoFormProps) {
@@ -232,12 +229,10 @@ export default function AdminConejoForm({ conejo, cruzas, conejos, onSave, onCan
     setAdicionalesFiles((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const nombreConejo = (id: string) => {
-    const c = conejos.find((x) => x.id === id);
-    return c?.nombre ? `${c.nombre} (${id})` : id;
-  };
-  const etiquetaCruza = (c: Cruza) =>
-    `Cruza ${c.id} · ♂ ${nombreConejo(c.idPadre)} × ♀ ${nombreConejo(c.idMadre)}`;
+  // Camada: mapa de conejos para mostrar los nombres en el buscador de cruzas
+  const conejosMap = useMemo(() => new Map(conejos.map((c) => [c.id, c])), [conejos]);
+  // En "Camada" se muestran primero las cruzas completadas (las que ya tuvieron crías)
+  const esCamadaProbable = useCallback((c: Cruza) => c.estado === "completada", []);
 
   const isVentas = formData.categoria === "ventas";
   const isPadre = formData.categoria === "padre";
@@ -247,248 +242,336 @@ export default function AdminConejoForm({ conejo, cruzas, conejos, onSave, onCan
   // Campos de venta: siempre para ventas; al editar cualquier categoría también se muestran
   const showVentaFields = isVentas || isEditing;
 
+  // Razas: las conocidas + la del conejo si es otra (al editar)
+  const razas = RAZAS.includes(formData.raza) || !formData.raza ? RAZAS : [...RAZAS, formData.raza];
+
+  const precioNum = parseFloat(formData.precio) || 0;
+  const descuento = parseFloat(formData.porcentajeDescuento.toString()) || 0;
+  const precioFinal = Math.round(precioNum * (1 - descuento / 100));
+  const formatoCLP = (v: number) =>
+    new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 }).format(v);
+
+  /** Edad legible a partir de "YYYY-MM-DD" */
+  const edad = (() => {
+    if (!formData.fechaNacimiento) return null;
+    const [y, m, d] = formData.fechaNacimiento.split("-").map(Number);
+    const nac = new Date(y, m - 1, d);
+    const hoy = new Date();
+    const dias = Math.floor((hoy.getTime() - nac.getTime()) / 86400000);
+    if (dias < 0) return "Fecha futura";
+    if (dias < 60) return `${dias} día${dias === 1 ? "" : "s"}`;
+    const meses = Math.floor(dias / 30.44);
+    if (meses < 24) return `${meses} meses`;
+    return `${Math.floor(meses / 12)} años`;
+  })();
+
+  const onSubmitConValidacion = (e: React.FormEvent) => {
+    if (!formData.fechaNacimiento) { e.preventDefault(); toast.error("Elige la fecha de nacimiento en el calendario."); return; }
+    if (!formData.raza) { e.preventDefault(); toast.error("Elige una raza."); return; }
+    if (isVentas && !formData.precio) { e.preventDefault(); toast.error("El precio es obligatorio para conejos de venta."); return; }
+    return handleSubmit(e);
+  };
+
+  const categoriaActual = CATEGORIAS.find((c) => c.value === formData.categoria) ?? CATEGORIAS[0];
+  const botonFoto = "flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-violet-700 shadow-sm hover:bg-violet-100";
+  let paso = 0;
+
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>{conejo ? "Editar Conejito" : "Nuevo Conejito"}</CardTitle>
-        <Button variant="ghost" size="icon" onClick={onCancel}>
-          <X className="h-4 w-4" />
-        </Button>
-      </CardHeader>
+    <Card className="overflow-visible">
+      <EncabezadoFormulario
+        titulo={conejo ? "Editar Conejito" : "Nuevo Conejito"}
+        id={formData.id}
+        cargandoId={loadingId}
+        onCancel={onCancel}
+      />
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={onSubmitConValidacion}>
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
 
-          {/* 1. Categoría — siempre primero */}
-          <div className="space-y-3">
-            <Label>Categoría <span className="text-destructive">*</span></Label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {CATEGORIAS.map(({ value, label, emoji, active }) => (
-                <button
-                  key={value}
-                  type="button"
-                  onClick={() => handleCategoriaChange(value)}
-                  className={cn(
-                    "flex flex-col items-center justify-center gap-1 rounded-xl border-2 py-3 px-2 text-sm font-semibold transition-all duration-150",
-                    formData.categoria === value
-                      ? active
-                      : "border-border bg-muted text-muted-foreground hover:border-primary hover:text-foreground"
-                  )}
-                >
-                  <span className="text-xl">{emoji}</span>
-                  {label}
-                </button>
-              ))}
-            </div>
-          </div>
+            {/* ── Columna principal: pasos en orden ── */}
+            <div className="space-y-5 lg:col-span-2">
 
-          {/* 2. Campos del formulario */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-
-            {/* ID */}
-            <div className="space-y-2">
-              <Label htmlFor="id">ID <span className="text-destructive">*</span></Label>
-              <div className="relative">
-                <Input
-                  id="id"
-                  value={loadingId ? "" : formData.id}
-                  readOnly
-                  placeholder={loadingId ? "Generando..." : ""}
-                  className="bg-muted text-foreground cursor-default"
-                />
-                {loadingId && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />}
-              </div>
-            </div>
-
-            {/* Nombre — solo padre/madre */}
-            {hasNombre && (
-              <div className="space-y-2">
-                <Label htmlFor="nombre">Nombre <span className="text-destructive">*</span></Label>
-                <Input
-                  id="nombre"
-                  value={formData.nombre}
-                  onChange={(e) => set("nombre", e.target.value)}
-                  placeholder={isPadre ? "Nombre del padre" : "Nombre de la madre"}
-                  required
-                />
-              </div>
-            )}
-
-            {/* Raza */}
-            <div className="space-y-2">
-              <Label>Raza <span className="text-destructive">*</span></Label>
-              <Select value={formData.raza} onValueChange={(v) => set("raza", v)} required>
-                <SelectTrigger className="w-full"><SelectValue placeholder="Selecciona una raza" /></SelectTrigger>
-                <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegableAdmin}>
-                  <SelectItem value="Mini Lop">Mini Lop</SelectItem>
-                  <SelectItem value="Fuzzy Lop">Fuzzy Lop</SelectItem>
-                  <SelectItem value="Holland Lop">Holland Lop</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-
-            {/* Sexo — readonly para padre/madre */}
-            <div className="space-y-2">
-              <Label>Sexo</Label>
-              {(isPadre || isMadre) ? (
-                <Input value={formData.sexo} readOnly className="bg-muted cursor-default" />
-              ) : (
-                <Select value={formData.sexo} onValueChange={(v) => set("sexo", v)}>
-                  <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                  <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegableAdmin}>
-                    <SelectItem value="Macho">Macho</SelectItem>
-                    <SelectItem value="Hembra">Hembra</SelectItem>
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
-
-            {/* Fecha de Nacimiento */}
-            <div className="space-y-2">
-              <Label htmlFor="fechaNacimiento">Fecha de Nacimiento <span className="text-destructive">*</span></Label>
-              <Input id="fechaNacimiento" type="date" value={formData.fechaNacimiento} onChange={(e) => set("fechaNacimiento", e.target.value)} required />
-            </div>
-
-            {/* Campos de venta: ventas nuevos O cualquier categoría al editar */}
-            {showVentaFields && (
-              <>
-                <div className="space-y-2">
-                  <Label htmlFor="precio">
-                    Precio (CLP){isVentas && <span className="text-destructive"> *</span>}
-                  </Label>
-                  <Input
-                    id="precio" type="number" min="0"
-                    value={formData.precio}
-                    onChange={(e) => set("precio", e.target.value)}
-                    required={isVentas}
-                  />
+              <Seccion paso={++paso} titulo="Categoría" requerido panel>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {CATEGORIAS.map(({ value, label, emoji, active }) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => handleCategoriaChange(value)}
+                      aria-pressed={formData.categoria === value}
+                      className={cn(
+                        "flex flex-col items-center justify-center gap-1 rounded-2xl border-2 px-2 py-3 text-sm font-semibold transition-all duration-150",
+                        formData.categoria === value
+                          ? active
+                          : "border-border bg-background text-muted-foreground hover:border-violet-300 hover:text-foreground"
+                      )}
+                    >
+                      <span className="text-2xl">{emoji}</span>
+                      {label}
+                    </button>
+                  ))}
                 </div>
-                <div className="space-y-2">
-                  <Label>Disponibilidad</Label>
-                  <Select value={formData.disponibilidad} onValueChange={(v) => set("disponibilidad", v)}>
-                    <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-                    <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegableAdmin}>
-                      <SelectItem value="Disponible">Disponible</SelectItem>
-                      <SelectItem value="no Disponible">No Disponible</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="porcentajeDescuento">Descuento (%)</Label>
-                  <Input
-                    id="porcentajeDescuento" type="number" min="0" max="100" step="0.1"
-                    value={formData.porcentajeDescuento}
-                    onChange={(e) => {
-                      const v = parseFloat(e.target.value) || 0;
-                      setFormData((prev) => ({ ...prev, porcentajeDescuento: v, tieneDescuento: v > 0 }));
-                    }}
-                    placeholder="0"
-                  />
-                  <p className="text-xs text-muted-foreground">0 = sin descuento</p>
-                </div>
-              </>
-            )}
-          </div>
+              </Seccion>
 
-          {/* Camada: enlaza con la cruza para mostrar padre y madre en el catálogo */}
-          <div className="space-y-2">
-            <Label>Camada (cruza de la que nació)</Label>
-            <Select
-              value={formData.idCruza || SIN_CAMADA}
-              onValueChange={(v) => set("idCruza", v === SIN_CAMADA ? "" : v)}
-            >
-              <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegableAdmin}>
-                <SelectItem value={SIN_CAMADA}>Sin camada asignada</SelectItem>
-                {cruzas.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>{etiquetaCruza(c)}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">
-              En el catálogo se mostrarán el padre y la madre de esta cruza. Si no aparece, créala primero en &quot;Cruzas&quot;.
-            </p>
-          </div>
-
-          {/* Visible en catálogo */}
-          {showVentaFields && (
-            <div className="flex items-center gap-3">
-              <Switch id="visible" checked={formData.visible} onCheckedChange={(v) => set("visible", v)} />
-              <Label htmlFor="visible">Visible en Catálogo</Label>
-            </div>
-          )}
-
-          <Separator />
-
-          {/* Foto Principal */}
-          <div className="space-y-3">
-            <Label>Foto Principal <span className="text-destructive">*</span></Label>
-            <div className="flex flex-wrap items-start gap-4">
-              {previewPrincipal && (
-                <div className="relative">
-                  <div className="relative w-40 h-40 rounded-lg overflow-hidden border-2 border-primary">
-                    <Image src={previewPrincipal} alt="Preview principal" fill className="object-cover" sizes="160px" unoptimized />
-                  </div>
-                  <Button type="button" variant="destructive" size="icon" className="absolute -top-2 -right-2 h-7 w-7"
-                    onClick={() => { set("fotoPrincipal", ""); setPreviewPrincipal(null); setPrincipalFile(null); }}>
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
-              )}
-              <div className="flex flex-wrap gap-2">
-                <label className={cn(buttonVariants({ variant: "outline", size: "sm" }), "cursor-pointer")}>
-                  <Camera className="h-4 w-4 mr-1.5" />Cámara
-                  <input ref={fileInputPrincipalRef} type="file" accept="image/*" capture="environment" onChange={handlePreviewPrincipal} className="hidden" />
-                </label>
-                <label className={cn(buttonVariants({ variant: "outline", size: "sm" }), "cursor-pointer")}>
-                  <FolderOpen className="h-4 w-4 mr-1.5" />Galería
-                  <input ref={fileInputPrincipalGalleryRef} type="file" accept="image/*" onChange={handlePreviewPrincipal} className="hidden" />
-                </label>
-              </div>
-            </div>
-          </div>
-
-          {/* Fotos Adicionales */}
-          <div className="space-y-3">
-            <Label>Fotos Adicionales</Label>
-            {previewAdicionales.length > 0 && (
-              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-3">
-                {previewAdicionales.map((foto, i) => (
-                  <div key={i} className="relative group">
-                    <div className="relative w-full aspect-square rounded-lg overflow-hidden border border-border">
-                      <Image src={foto} alt={`Foto ${i + 1}`} fill className="object-cover" sizes="120px" unoptimized />
+              <Seccion paso={++paso} titulo="Datos" panel>
+                <div className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2">
+                  {hasNombre && (
+                    <div className="sm:col-span-2">
+                      <Etiqueta htmlFor="nombre" requerido>Nombre</Etiqueta>
+                      <input
+                        id="nombre"
+                        value={formData.nombre}
+                        onChange={(e) => set("nombre", e.target.value)}
+                        placeholder={isPadre ? "Nombre del padre" : "Nombre de la madre"}
+                        required
+                        className={campoSuave}
+                      />
                     </div>
-                    <Button type="button" variant="destructive" size="icon"
-                      className="absolute -top-1.5 -right-1.5 h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity"
-                      onClick={() => handleRemoveAdicional(i)}>
-                      <Trash2 className="h-3 w-3" />
-                    </Button>
+                  )}
+                  <div className="sm:col-span-2">
+                    <Etiqueta requerido>Raza</Etiqueta>
+                    <Pastillas
+                      opciones={razas.map((r) => ({ value: r, label: r }))}
+                      valor={formData.raza}
+                      onChange={(v) => set("raza", v)}
+                    />
                   </div>
-                ))}
-              </div>
-            )}
-            <div className="flex flex-wrap gap-2">
-              <label className={cn(buttonVariants({ variant: "outline", size: "sm" }), "cursor-pointer")}>
-                <Camera className="h-4 w-4 mr-1.5" />Cámara (Múltiples)
-                <input ref={fileInputAdicionalesRef} type="file" accept="image/*" capture="environment" multiple onChange={handlePreviewAdicionales} className="hidden" />
-              </label>
-              <label className={cn(buttonVariants({ variant: "outline", size: "sm" }), "cursor-pointer")}>
-                <FolderOpen className="h-4 w-4 mr-1.5" />Galería (Múltiples)
-                <input ref={fileInputAdicionalesGalleryRef} type="file" accept="image/*" multiple onChange={handlePreviewAdicionales} className="hidden" />
-              </label>
+                  <div>
+                    <Etiqueta>Sexo{(isPadre || isMadre) && <span className="ml-1 font-normal normal-case">(según la categoría)</span>}</Etiqueta>
+                    <Pastillas
+                      opciones={[
+                        { value: "Macho", label: "♂ Macho", activa: "border-sky-500 bg-sky-500 text-white shadow-md" },
+                        { value: "Hembra", label: "♀ Hembra", activa: "border-rose-500 bg-rose-500 text-white shadow-md" },
+                      ]}
+                      valor={formData.sexo}
+                      onChange={(v) => set("sexo", v)}
+                      disabled={isPadre || isMadre}
+                    />
+                  </div>
+                </div>
+              </Seccion>
+
+              <Seccion paso={++paso} titulo="Nacimiento" requerido panel>
+                <div className="grid grid-cols-1 items-start gap-5 sm:grid-cols-[minmax(0,20rem)_1fr]">
+                  <div className="rounded-2xl bg-background p-3 shadow-sm">
+                    <CalendarioFecha
+                      value={formData.fechaNacimiento}
+                      onChange={(iso) => set("fechaNacimiento", iso)}
+                      saltoAnual
+                      etiquetaElegida="Nacimiento"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-3">
+                    <div className="rounded-2xl bg-background p-4 shadow-sm">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fecha</p>
+                      <p className="mt-1 text-xl font-bold text-foreground">{formData.fechaNacimiento ? aDMY(formData.fechaNacimiento) : "—"}</p>
+                    </div>
+                    <div className="rounded-2xl bg-gradient-to-br from-violet-500 to-fuchsia-500 p-4 text-white shadow-md">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-white/80">Edad</p>
+                      <p className="mt-1 text-xl font-bold">{edad ?? "—"}</p>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Toca un día en el calendario. Usa « » para cambiar de año.</p>
+                  </div>
+                </div>
+              </Seccion>
+
+              {/* Venta: ventas nuevos O cualquier categoría al editar */}
+              {showVentaFields && (
+                <Seccion paso={++paso} titulo="Venta" panel>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div>
+                      <Etiqueta htmlFor="precio" requerido={isVentas}>Precio (CLP)</Etiqueta>
+                      <div className="relative">
+                        <span className="absolute left-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">$</span>
+                        <input
+                          id="precio" type="number" min="0" inputMode="numeric"
+                          value={formData.precio}
+                          onChange={(e) => set("precio", e.target.value)}
+                          placeholder="0"
+                          className={cn(campoSuave, "pl-8")}
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <Etiqueta htmlFor="porcentajeDescuento">Descuento</Etiqueta>
+                      <div className="relative">
+                        <input
+                          id="porcentajeDescuento" type="number" min="0" max="100" step="0.1" inputMode="decimal"
+                          value={formData.porcentajeDescuento}
+                          onChange={(e) => {
+                            const v = parseFloat(e.target.value) || 0;
+                            setFormData((prev) => ({ ...prev, porcentajeDescuento: v, tieneDescuento: v > 0 }));
+                          }}
+                          placeholder="0"
+                          className={cn(campoSuave, "pr-9")}
+                        />
+                        <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">%</span>
+                      </div>
+                    </div>
+                    <div>
+                      <Etiqueta>Precio final</Etiqueta>
+                      <div className="flex h-11 items-center gap-2 rounded-xl bg-violet-100 px-4">
+                        <span className="text-base font-bold text-violet-700">{precioNum > 0 ? formatoCLP(precioFinal) : "—"}</span>
+                        {descuento > 0 && precioNum > 0 && <span className="text-xs text-violet-500 line-through">{formatoCLP(precioNum)}</span>}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <Etiqueta>Disponibilidad</Etiqueta>
+                      <Pastillas
+                        opciones={[
+                          { value: "Disponible", label: "Disponible", activa: "border-emerald-500 bg-emerald-500 text-white shadow-md" },
+                          { value: "no Disponible", label: "No disponible", activa: "border-red-500 bg-red-500 text-white shadow-md" },
+                        ]}
+                        valor={formData.disponibilidad}
+                        onChange={(v) => set("disponibilidad", v)}
+                      />
+                    </div>
+                    <div>
+                      <Etiqueta>Catálogo</Etiqueta>
+                      <label htmlFor="visible" className="flex h-[38px] w-fit cursor-pointer items-center gap-2.5 rounded-full border border-border bg-background px-4 text-sm font-medium">
+                        <Switch id="visible" checked={formData.visible} onCheckedChange={(v) => set("visible", v)} />
+                        {formData.visible ? "Visible" : "Oculto"}
+                      </label>
+                    </div>
+                  </div>
+                </Seccion>
+              )}
+
+              <Seccion
+                paso={++paso}
+                titulo="Camada"
+                panel
+                descripcion="Opcional. En el catálogo se mostrarán la madre y el padre de esta cruza."
+                extra={formData.idCruza ? (
+                  <button type="button" onClick={() => set("idCruza", "")}
+                    className="rounded-full px-3 py-1 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-destructive">
+                    Quitar camada
+                  </button>
+                ) : undefined}
+              >
+                <CruzaPicker
+                  cruzas={cruzas}
+                  conejosMap={conejosMap}
+                  value={formData.idCruza}
+                  onChange={(id) => set("idCruza", id)}
+                  esPendiente={esCamadaProbable}
+                  etiquetaPendientes="Completadas"
+                />
+              </Seccion>
+
+              <Seccion paso={++paso} titulo="Fotos adicionales" panel descripcion="Opcional. Se muestran en la galería del conejito.">
+                <div className="grid grid-cols-3 gap-3 sm:grid-cols-5">
+                  {previewAdicionales.map((foto, i) => (
+                    <div key={i} className="group relative">
+                      <div className="relative aspect-square w-full overflow-hidden rounded-2xl border border-border">
+                        <Image src={foto} alt={`Foto ${i + 1}`} fill className="object-cover" sizes="120px" unoptimized />
+                      </div>
+                      <button type="button" title="Quitar foto" onClick={() => handleRemoveAdicional(i)}
+                        className="absolute -right-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-white opacity-0 shadow transition-opacity group-hover:opacity-100 focus-visible:opacity-100">
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                  <div className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-violet-300 bg-violet-50/50 p-1.5">
+                    <label className={cn(botonFoto, "w-full px-1 py-1 text-[11px]")}>
+                      <Camera className="h-3 w-3" />Cámara
+                      <input ref={fileInputAdicionalesRef} type="file" accept="image/*" capture="environment" multiple onChange={handlePreviewAdicionales} className="hidden" />
+                    </label>
+                    <label className={cn(botonFoto, "w-full px-1 py-1 text-[11px]")}>
+                      <FolderOpen className="h-3 w-3" />Galería
+                      <input ref={fileInputAdicionalesGalleryRef} type="file" accept="image/*" multiple onChange={handlePreviewAdicionales} className="hidden" />
+                    </label>
+                  </div>
+                </div>
+              </Seccion>
             </div>
+
+            {/* ── Columna lateral: foto principal + resumen (fija al hacer scroll) ── */}
+            <aside className="lg:sticky lg:top-4">
+              <div className="overflow-hidden rounded-2xl border border-border bg-background shadow-sm">
+                {/* Foto principal */}
+                <div className="relative aspect-square w-full bg-violet-50">
+                  {previewPrincipal ? (
+                    <>
+                      <Image src={previewPrincipal} alt="Foto principal" fill className="object-cover" sizes="(min-width: 1024px) 30vw, 100vw" unoptimized />
+                      <button type="button" title="Quitar foto"
+                        onClick={() => { set("fotoPrincipal", ""); setPreviewPrincipal(null); setPrincipalFile(null); }}
+                        className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white hover:bg-destructive">
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </>
+                  ) : (
+                    <div className="absolute inset-3 flex flex-col items-center justify-center gap-3 rounded-2xl border-2 border-dashed border-violet-300 text-violet-500">
+                      <ImageIcon className="h-10 w-10" />
+                      <p className="text-sm font-semibold">Foto principal <span className="text-destructive">*</span></p>
+                      <div className="flex gap-2">
+                        <label className={botonFoto}>
+                          <Camera className="h-3.5 w-3.5" />Cámara
+                          <input ref={fileInputPrincipalRef} type="file" accept="image/*" capture="environment" onChange={handlePreviewPrincipal} className="hidden" />
+                        </label>
+                        <label className={botonFoto}>
+                          <FolderOpen className="h-3.5 w-3.5" />Galería
+                          <input ref={fileInputPrincipalGalleryRef} type="file" accept="image/*" onChange={handlePreviewPrincipal} className="hidden" />
+                        </label>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Resumen en vivo */}
+                <div className="space-y-3 p-4">
+                  <div>
+                    <p className="text-lg font-bold leading-tight text-foreground">
+                      {(hasNombre && formData.nombre) || formData.raza || "Nuevo conejito"}
+                    </p>
+                    <p className="font-mono text-xs text-muted-foreground">{formData.id || "—"}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-semibold", categoriaActual.active)}>
+                      {categoriaActual.emoji} {categoriaActual.label}
+                    </span>
+                    <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", formData.sexo === "Hembra" ? "bg-rose-100 text-rose-700" : "bg-sky-100 text-sky-700")}>
+                      {formData.sexo === "Hembra" ? "♀ Hembra" : "♂ Macho"}
+                    </span>
+                    {formData.raza && <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-semibold text-foreground">{formData.raza}</span>}
+                  </div>
+                  <dl className="grid grid-cols-2 gap-2 text-sm">
+                    <div className="rounded-xl bg-muted/50 px-3 py-2">
+                      <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Edad</dt>
+                      <dd className="font-semibold text-foreground">{edad ?? "—"}</dd>
+                    </div>
+                    {showVentaFields ? (
+                      <div className="rounded-xl bg-violet-50 px-3 py-2">
+                        <dt className="text-[11px] font-semibold uppercase tracking-wide text-violet-500">Precio</dt>
+                        <dd className="font-semibold text-violet-700">{precioNum > 0 ? formatoCLP(precioFinal) : "—"}</dd>
+                      </div>
+                    ) : (
+                      <div className="rounded-xl bg-muted/50 px-3 py-2">
+                        <dt className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Camada</dt>
+                        <dd className="truncate font-semibold text-foreground">{formData.idCruza || "—"}</dd>
+                      </div>
+                    )}
+                  </dl>
+                  {showVentaFields && (
+                    <div className="flex flex-wrap gap-1.5 text-xs">
+                      <span className={cn("rounded-full px-2.5 py-0.5 font-semibold", formData.disponibilidad === "Disponible" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700")}>
+                        {formData.disponibilidad === "Disponible" ? "Disponible" : "No disponible"}
+                      </span>
+                      <span className={cn("rounded-full px-2.5 py-0.5 font-semibold", formData.visible ? "bg-violet-100 text-violet-700" : "bg-muted text-muted-foreground")}>
+                        {formData.visible ? "Visible en catálogo" : "Oculto del catálogo"}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </aside>
           </div>
 
-          <Separator />
-
-          {/* Botones */}
-          <div className="flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>
-            <Button type="submit" disabled={loading}>
-              {loading
-                ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Guardando...</>
-                : <><Save className="h-4 w-4 mr-2" />Guardar</>
-              }
-            </Button>
+          <div className="mt-6">
+            <PieFormulario guardando={loading} textoGuardar="Guardar Conejito" onCancel={onCancel} />
           </div>
         </form>
       </CardContent>

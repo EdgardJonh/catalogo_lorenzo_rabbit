@@ -2,15 +2,15 @@
 import { adminFetch } from "@/lib/adminFetch";
 import { useState, useEffect } from "react";
 import { Cruza, Conejo } from "../../../lib/supabase";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card, CardContent } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Separator } from "@/components/ui/separator";
-import { X, Save, Loader2, AlertCircle } from "lucide-react";
-import { listaDesplegableAdmin } from "./selectStyles";
+import { AlertCircle, CalendarDays, Heart, NotebookPen, Sparkles } from "lucide-react";
+import ConejoPicker from "./ConejoPicker";
+import { CalendarioVariasFechas } from "./CalendarioFecha";
+import {
+  EncabezadoFormulario, Seccion, Pastillas, PieFormulario, textareaSuave,
+  convertDMYToYMD, sumarDias, aDMY,
+} from "./formDesign";
 
 interface AdminCruzaFormProps {
   cruza: Cruza | null;
@@ -19,38 +19,26 @@ interface AdminCruzaFormProps {
   onCancel: () => void;
 }
 
-const convertDMYToYMD = (dmy: string): string => {
-  if (!dmy) return "";
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dmy)) return dmy;
-  const p = dmy.split("-");
-  return p.length === 3 ? `${p[2]}-${p[1]}-${p[0]}` : dmy;
-};
+type Estado = "programada" | "en_proceso" | "completada" | "cancelada";
+
+const ESTADOS: { value: Estado; label: string; activa: string }[] = [
+  { value: "programada", label: "Programada", activa: "border-slate-500 bg-slate-500 text-white shadow-md" },
+  { value: "en_proceso", label: "En proceso", activa: "border-blue-500 bg-blue-500 text-white shadow-md" },
+  { value: "completada", label: "Completada", activa: "border-emerald-500 bg-emerald-500 text-white shadow-md" },
+  { value: "cancelada",  label: "Cancelada",  activa: "border-red-500 bg-red-500 text-white shadow-md" },
+];
+
+/** Gestación promedio de una coneja, para sugerir el parto esperado */
+const DIAS_GESTACION = 31;
 
 export default function AdminCruzaForm({ cruza, conejos, onSave, onCancel }: AdminCruzaFormProps) {
   const machos = conejos.filter((c) => c.sexo === "Macho" && (c.categoria === "reproductor" || c.categoria === "padre"));
   const hembras = conejos.filter((c) => c.sexo === "Hembra" && (c.categoria === "reproductor" || c.categoria === "madre"));
 
-  /** Texto que se muestra en el select cerrado para cada conejo */
-  const etiquetaConejo = (c: Conejo) => `${c.nombre ? `${c.nombre} — ` : ""}${c.id} · ${c.raza}`;
-  const itemsMachos = Object.fromEntries(machos.map((m) => [m.id, etiquetaConejo(m)]));
-  const itemsHembras = Object.fromEntries(hembras.map((h) => [h.id, etiquetaConejo(h)]));
-  const itemsEstado = { programada: "Programada", en_proceso: "En Proceso", completada: "Completada", cancelada: "Cancelada" };
-
-  // Estilos comunes para que inputs, selects y textarea se vean iguales
-  const campo = "h-10 w-full rounded-lg border border-input bg-background px-3 text-sm text-foreground";
-  const listaDesplegable = listaDesplegableAdmin;
-
-  const OpcionConejo = ({ c }: { c: Conejo }) => (
-    <span className="flex flex-col py-0.5 leading-tight">
-      <span className="font-medium text-foreground">{c.nombre || <span className="italic font-normal text-muted-foreground">Sin nombre</span>}</span>
-      <span className="text-xs text-muted-foreground">{c.id} · {c.raza} ({c.categoria})</span>
-    </span>
-  );
-
   const [formData, setFormData] = useState({
     id: "", idPadre: "", idMadre: "", fechaCruza: "",
     fechaPartoEsperado: "", fechaPartoReal: "",
-    estado: "programada" as "programada" | "en_proceso" | "completada" | "cancelada",
+    estado: "programada" as Estado,
     notas: "",
   });
   const [loading, setLoading] = useState(false);
@@ -70,22 +58,20 @@ export default function AdminCruzaForm({ cruza, conejos, onSave, onCancel }: Adm
       setLoadingId(true);
       adminFetch("/api/cruzas?nextId=true")
         .then((r) => r.json())
-        .then((json) => {
-          setFormData((prev) => ({ ...prev, id: json.nextId ?? "001" }));
-        })
-        .catch(() => {
-          setFormData((prev) => ({ ...prev, id: "001" }));
-        })
+        .then((json) => setFormData((prev) => ({ ...prev, id: json.nextId ?? "001" })))
+        .catch(() => setFormData((prev) => ({ ...prev, id: "001" })))
         .finally(() => setLoadingId(false));
     }
   }, [cruza]);
 
   const set = (field: string, value: string | null) => setFormData((prev) => ({ ...prev, [field]: value ?? "" }));
 
+  const partoSugerido = formData.fechaCruza ? sumarDias(formData.fechaCruza, DIAS_GESTACION) : null;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
-    if (!formData.idPadre || !formData.idMadre) { setError("Debes seleccionar padre y madre"); return; }
+    if (!formData.idPadre || !formData.idMadre) { setError("Debes seleccionar la madre y el padre"); return; }
     if (formData.idPadre === formData.idMadre) { setError("El padre y la madre deben ser diferentes"); return; }
     if (!formData.fechaCruza) { setError("La fecha de cruza es requerida"); return; }
 
@@ -114,12 +100,14 @@ export default function AdminCruzaForm({ cruza, conejos, onSave, onCancel }: Adm
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>{cruza ? "Editar Cruza" : "Nueva Cruza"}</CardTitle>
-        <Button variant="ghost" size="icon" onClick={onCancel}><X className="h-4 w-4" /></Button>
-      </CardHeader>
+      <EncabezadoFormulario
+        titulo={cruza ? "Editar Cruza" : "Nueva Cruza"}
+        id={formData.id}
+        cargandoId={loadingId}
+        onCancel={onCancel}
+      />
       <CardContent>
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-6">
           {error && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
@@ -127,92 +115,59 @@ export default function AdminCruzaForm({ cruza, conejos, onSave, onCancel }: Adm
             </Alert>
           )}
 
-          <div className="space-y-2">
-            <Label htmlFor="id">ID</Label>
-            <div className="relative">
-              <Input id="id" value={loadingId ? "Generando..." : formData.id} readOnly required className={`${campo} bg-muted font-mono cursor-default`} />
-              {loadingId && <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />}
+          {/* Madre y padre: listas de tarjetas con foto */}
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            <Seccion titulo="Madre" icono={<span className="text-rose-500">♀</span>} requerido>
+              <ConejoPicker rol="madre" conejos={hembras} value={formData.idMadre} onChange={(id) => set("idMadre", id)} />
+            </Seccion>
+            <Seccion titulo="Padre" icono={<span className="text-sky-500">♂</span>} requerido>
+              <ConejoPicker rol="padre" conejos={machos} value={formData.idPadre} onChange={(id) => set("idPadre", id)} />
+            </Seccion>
+          </div>
+
+          {/* Fechas (calendario con pestañas) + estado */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+            <Seccion
+              titulo="Fechas"
+              icono={<CalendarDays />}
+              panel
+              className="lg:col-span-3"
+              extra={partoSugerido && partoSugerido !== formData.fechaPartoEsperado ? (
+                <button type="button" onClick={() => set("fechaPartoEsperado", partoSugerido)}
+                  className="flex items-center gap-1 rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold text-violet-700 hover:bg-violet-200"
+                  title={`Fecha de cruza + ${DIAS_GESTACION} días`}>
+                  <Sparkles className="h-3.5 w-3.5" /> Parto esperado: {aDMY(partoSugerido)}
+                </button>
+              ) : undefined}
+            >
+              <CalendarioVariasFechas
+                campos={[
+                  { clave: "cruza", etiqueta: "Cruza", valor: formData.fechaCruza, onChange: (v) => set("fechaCruza", v), requerido: true, clase: "bg-pink-100 text-pink-700 ring-1 ring-pink-300" },
+                  { clave: "esperado", etiqueta: "Parto esperado", valor: formData.fechaPartoEsperado, onChange: (v) => set("fechaPartoEsperado", v), clase: "bg-amber-100 text-amber-700 ring-1 ring-amber-300" },
+                  { clave: "real", etiqueta: "Parto real", valor: formData.fechaPartoReal, onChange: (v) => set("fechaPartoReal", v), clase: "bg-emerald-100 text-emerald-700 ring-1 ring-emerald-300" },
+                ]}
+              />
+            </Seccion>
+
+            <div className="space-y-6 lg:col-span-2">
+              <Seccion titulo="Estado" icono={<Heart />}>
+                <Pastillas opciones={ESTADOS} valor={formData.estado} onChange={(v) => set("estado", v)} />
+              </Seccion>
+
+              <Seccion titulo="Notas" icono={<NotebookPen />}>
+                <textarea
+                  id="notas"
+                  value={formData.notas}
+                  onChange={(e) => set("notas", e.target.value)}
+                  rows={6}
+                  placeholder="Observaciones adicionales..."
+                  className={textareaSuave}
+                />
+              </Seccion>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>Padre (Macho) <span className="text-destructive">*</span></Label>
-              <Select value={formData.idPadre || null} onValueChange={(v) => set("idPadre", v as string | null)} items={itemsMachos}>
-                <SelectTrigger className={`${campo} pr-2`}><SelectValue placeholder="Selecciona un macho" className="truncate" /></SelectTrigger>
-                <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegable}>
-                  {machos.map((m) => (
-                    <SelectItem key={m.id} value={m.id} className="py-1.5">
-                      <OpcionConejo c={m} />
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {machos.length === 0 && <p className="text-xs text-amber-500">No hay machos disponibles (categoría: reproductor o padre)</p>}
-            </div>
-            <div className="space-y-2">
-              <Label>Madre (Hembra) <span className="text-destructive">*</span></Label>
-              <Select value={formData.idMadre || null} onValueChange={(v) => set("idMadre", v as string | null)} items={itemsHembras}>
-                <SelectTrigger className={`${campo} pr-2`}><SelectValue placeholder="Selecciona una hembra" className="truncate" /></SelectTrigger>
-                <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegable}>
-                  {hembras.map((h) => (
-                    <SelectItem key={h.id} value={h.id} className="py-1.5">
-                      <OpcionConejo c={h} />
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {hembras.length === 0 && <p className="text-xs text-amber-500">No hay hembras disponibles (categoría: reproductor o madre)</p>}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="fechaCruza">Fecha de Cruza <span className="text-destructive">*</span></Label>
-              <Input id="fechaCruza" type="date" value={formData.fechaCruza} onChange={(e) => set("fechaCruza", e.target.value)} required className={campo} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="fechaPartoEsperado">Parto Esperado</Label>
-              <Input id="fechaPartoEsperado" type="date" value={formData.fechaPartoEsperado} onChange={(e) => set("fechaPartoEsperado", e.target.value)} className={campo} />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="fechaPartoReal">Parto Real</Label>
-              <Input id="fechaPartoReal" type="date" value={formData.fechaPartoReal} onChange={(e) => set("fechaPartoReal", e.target.value)} className={campo} />
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label>Estado</Label>
-            <Select value={formData.estado} onValueChange={(v) => set("estado", v as string | null)} items={itemsEstado}>
-              <SelectTrigger className={`${campo} pr-2`}><SelectValue /></SelectTrigger>
-              <SelectContent alignItemWithTrigger={false} align="start" className={listaDesplegable}>
-                <SelectItem value="programada">Programada</SelectItem>
-                <SelectItem value="en_proceso">En Proceso</SelectItem>
-                <SelectItem value="completada">Completada</SelectItem>
-                <SelectItem value="cancelada">Cancelada</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="notas">Notas</Label>
-            <textarea
-              id="notas"
-              value={formData.notas}
-              onChange={(e) => set("notas", e.target.value)}
-              rows={3}
-              placeholder="Observaciones adicionales..."
-              className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 resize-none"
-            />
-          </div>
-
-          <Separator />
-          <div className="flex justify-end gap-3">
-            <Button type="button" variant="outline" onClick={onCancel}>Cancelar</Button>
-            <Button type="submit" disabled={loading}>
-              {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Guardando...</> : <><Save className="h-4 w-4 mr-2" />Guardar Cruza</>}
-            </Button>
-          </div>
+          <PieFormulario guardando={loading} textoGuardar="Guardar Cruza" onCancel={onCancel} />
         </form>
       </CardContent>
     </Card>
