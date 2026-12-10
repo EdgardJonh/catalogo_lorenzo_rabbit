@@ -1,6 +1,6 @@
 "use client";
 import { adminFetch } from "@/lib/adminFetch";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useTheme } from "next-themes";
 import {
   Conejo, Cruza, Gestacion, Parto,
@@ -18,13 +18,13 @@ import AdminPartoForm from "./components/AdminPartoForm";
 import AdminPartoList from "./components/AdminPartoList";
 import AdminAuth from "./components/AdminAuth";
 import AdminConfiguracion from "./components/AdminConfiguracion";
+import AdminDashboard from "./components/AdminDashboard";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import {
   Rabbit, LogOut, Plus, Moon, Sun, Loader2, AlertTriangle,
-  Search, GitBranch, Baby, HeartPulse, CheckCircle2, ArrowUpRight,
+  Search, GitBranch, Baby, HeartPulse,
   LayoutDashboard, ChevronRight, Menu, X, Settings,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -179,18 +179,6 @@ export default function AdminPage() {
   const handleDeleteCruza     = makeDeleteHandler(id => `/api/cruzas?id=${encodeURIComponent(id)}`,      loadCruzas,      "cruza");
   const handleDeleteGestacion = makeDeleteHandler(id => `/api/gestaciones?id=${encodeURIComponent(id)}`, loadGestaciones, "gestación");
   const handleDeleteParto     = makeDeleteHandler(id => `/api/partos?id=${encodeURIComponent(id)}`,      loadPartos,      "parto");
-
-  const stats = useMemo(() => {
-    const disponibles   = conejos.filter(c => c.disponibilidad === "Disponible").length;
-    const reproductores = conejos.filter(c => c.reproductor).length;
-    const cruzasActivas = cruzas.filter(c => c.estado === "programada" || c.estado === "en_proceso").length;
-    return [
-      { label: "Total Conejos",    value: conejos.length,  sub: `${disponibles} disponibles`,       pct: conejos.length > 0 ? Math.round(disponibles / conejos.length * 100) : 0,         icon: <Rabbit      className="h-5 w-5" />, tab: "conejos"  as TabId },
-      { label: "Disponibles",      value: disponibles,     sub: `${conejos.length > 0 ? Math.round(disponibles / conejos.length * 100) : 0}% del total`, pct: conejos.length > 0 ? Math.round(disponibles / conejos.length * 100) : 0,         icon: <CheckCircle2 className="h-5 w-5" />, tab: "conejos"  as TabId },
-      { label: "Reproductores",    value: reproductores,   sub: `${conejos.length > 0 ? Math.round(reproductores / conejos.length * 100) : 0}% del total`, pct: conejos.length > 0 ? Math.round(reproductores / conejos.length * 100) : 0,    icon: <GitBranch    className="h-5 w-5" />, tab: "cruzas"   as TabId },
-      { label: "Cruzas Activas",   value: cruzasActivas,   sub: `${cruzas.length} totales`,          pct: cruzas.length > 0 ? Math.round(cruzasActivas / cruzas.length * 100) : 0,         icon: <HeartPulse   className="h-5 w-5" />, tab: "cruzas"   as TabId },
-    ];
-  }, [conejos, cruzas]);
 
   const showingForm = showForm || showCruzaForm || showGestacionForm || showPartoForm;
 
@@ -453,34 +441,12 @@ export default function AdminPage() {
             </>
           )}
 
-          {/* ── Dashboard (overview con stats) ── */}
+          {/* ── Dashboard ── */}
           {!showingForm && activeTab === "dashboard" && (
-            <div className="space-y-6">
-              {/* Fila 1: banner + 2 cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                <Card className="sm:col-span-2 xl:col-span-2 bg-gradient-to-br from-primary via-primary/85 to-emerald-600 border-0 text-primary-foreground overflow-hidden relative shadow-lg shadow-primary/20">
-                  <CardContent className="p-6 relative z-10">
-                    <p className="text-primary-foreground/70 text-xs font-medium uppercase tracking-widest mb-1">Panel de administración</p>
-                    <h2 className="text-2xl font-bold leading-tight">Criadero LorenZo Rabbit</h2>
-                    <p className="text-primary-foreground/80 text-sm mt-2">
-                      {conejos.length} conejos · {cruzas.length} cruzas · {gestaciones.length} gestaciones · {partos.length} partos
-                    </p>
-                  </CardContent>
-                  <Rabbit className="absolute -right-4 -bottom-4 h-32 w-32 text-white/10" />
-                </Card>
-
-                {stats.slice(0, 2).map(stat => (
-                  <StatCard key={stat.label} stat={stat} onClick={() => handleNavClick(stat.tab)} />
-                ))}
-              </div>
-
-              {/* Fila 2: 2 cards */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {stats.slice(2).map(stat => (
-                  <StatCard key={stat.label} stat={stat} onClick={() => handleNavClick(stat.tab)} />
-                ))}
-              </div>
-            </div>
+            <AdminDashboard
+              conejos={conejos} cruzas={cruzas} gestaciones={gestaciones} partos={partos}
+              onNavigate={handleNavClick}
+            />
           )}
 
           {/* ── Sección: Conejos ── */}
@@ -528,42 +494,5 @@ export default function AdminPage() {
         </main>
       </div>
     </div>
-  );
-}
-
-/* ── Componente de tarjeta de métrica ── */
-function StatCard({
-  stat,
-  onClick,
-}: {
-  stat: { label: string; value: number; sub: string; pct: number; icon: React.ReactNode };
-  onClick: () => void;
-}) {
-  return (
-    <Card className="cursor-pointer hover:shadow-md transition-shadow" onClick={onClick}>
-      <CardContent className="p-5">
-        <div className="flex items-center justify-between mb-3">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{stat.label}</p>
-          <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
-            {stat.icon}
-          </div>
-        </div>
-        <p className="text-3xl font-bold text-foreground">{stat.value}</p>
-        <div className="flex items-center justify-between mt-1 mb-2">
-          <p className="text-xs text-muted-foreground">{stat.sub}</p>
-          <div className="flex items-center gap-0.5 text-xs text-primary font-semibold">
-            <ArrowUpRight className="h-3 w-3" />
-            {stat.pct}%
-          </div>
-        </div>
-        <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-          <div
-            className="h-full bg-primary rounded-full transition-all duration-700"
-            style={{ width: `${stat.pct}%` }}
-          />
-        </div>
-        <p className="text-xs text-muted-foreground/60 mt-1.5">Target</p>
-      </CardContent>
-    </Card>
   );
 }
