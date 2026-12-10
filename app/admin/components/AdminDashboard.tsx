@@ -5,6 +5,8 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { Baby, CalendarClock, Home, Rabbit, ChevronRight, PartyPopper } from "lucide-react";
 import { convertDMYToYMD, sumarDias } from "./formDesign";
+import { DIAS_PARTO, VENTANA, calcularPrenezes, diasEntre, fechaCorta, hoyISO, relativo, type Alerta } from "./crianza";
+import { AlertasHoy } from "./Alertas";
 
 type Destino = "conejos" | "cruzas" | "gestaciones" | "partos";
 
@@ -14,84 +16,15 @@ interface Props {
   gestaciones: Gestacion[];
   partos: Parto[];
   onNavigate: (tab: Destino) => void;
+  alertas: Alerta[];
+  onAlertaHecha: (id: string) => void;
 }
 
-const DIAS_NIDAL = 28;
-const DIAS_PARTO = 31;
-/** Ventana de días hacia adelante para partos y nidales */
-const VENTANA = 7;
-/** Un parto estimado con más de estos días de atraso sin registrar se considera dato viejo */
-const MAX_ATRASO = 15;
-
-/** Fecha de hoy "YYYY-MM-DD" en hora local */
-const hoyISO = () => {
-  const f = new Date();
-  return `${f.getFullYear()}-${String(f.getMonth() + 1).padStart(2, "0")}-${String(f.getDate()).padStart(2, "0")}`;
-};
-
-/** Días entre dos fechas "YYYY-MM-DD" (b - a) */
-const diasEntre = (a: string, b: string) => {
-  const [y1, m1, d1] = a.split("-").map(Number);
-  const [y2, m2, d2] = b.split("-").map(Number);
-  return Math.round((Date.UTC(y2, m2 - 1, d2) - Date.UTC(y1, m1 - 1, d1)) / 86_400_000);
-};
-
-const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
-const fechaCorta = (iso: string) => {
-  const [y, m, d] = iso.split("-").map(Number);
-  return `${DIAS[new Date(y, m - 1, d).getDay()]} ${d} ${MESES[m - 1]}`;
-};
-
-/** "Hoy", "Mañana", "En 3 días", "Hace 2 días" */
-const relativo = (dias: number) =>
-  dias === 0 ? "Hoy" : dias === 1 ? "Mañana" : dias > 0 ? `En ${dias} días` : dias === -1 ? "Ayer" : `Hace ${-dias} días`;
-
-interface Prenez {
-  cruza: Cruza;
-  madre?: Conejo;
-  padre?: Conejo;
-  diasGestacion: number;
-  partoISO: string;
-  partoEstimado: boolean;
-  nidalISO: string;
-  nidalEstimado: boolean;
-}
-
-export default function AdminDashboard({ conejos, cruzas, gestaciones, partos, onNavigate }: Props) {
+export default function AdminDashboard({ conejos, cruzas, gestaciones, partos, onNavigate, alertas, onAlertaHecha }: Props) {
   const hoy = hoyISO();
 
   const datos = useMemo(() => {
-    const porId = new Map(conejos.map(c => [c.id, c]));
-    const conParto = new Set(partos.map(p => p.idCruza));
-    const gestPorCruza = new Map(gestaciones.map(g => [g.idCruza, g]));
-
-    // Preñeces en curso: cruzas sin parto, ni canceladas ni completadas,
-    // que tienen gestación registrada o están "en proceso".
-    const prenezes: Prenez[] = [];
-    for (const cruza of cruzas) {
-      if (cruza.estado === "cancelada" || cruza.estado === "completada" || conParto.has(cruza.id)) continue;
-      const gest = gestPorCruza.get(cruza.id);
-      if (!gest && cruza.estado !== "en_proceso") continue;
-      const cruzaISO = convertDMYToYMD(cruza.fechaCruza);
-      if (!cruzaISO) continue;
-
-      const partoReg = convertDMYToYMD(gest?.fechaEstimadaParto || cruza.fechaPartoEsperado || "");
-      const nidalReg = convertDMYToYMD(gest?.fechaColocarNidal || "");
-      const partoISO = partoReg || sumarDias(cruzaISO, DIAS_PARTO);
-      if (diasEntre(partoISO, hoy) > MAX_ATRASO) continue;
-
-      prenezes.push({
-        cruza,
-        madre: porId.get(cruza.idMadre),
-        padre: porId.get(cruza.idPadre),
-        diasGestacion: Math.max(0, diasEntre(cruzaISO, hoy)),
-        partoISO,
-        partoEstimado: !partoReg,
-        nidalISO: nidalReg || sumarDias(cruzaISO, DIAS_NIDAL),
-        nidalEstimado: !nidalReg,
-      });
-    }
+    const prenezes = calcularPrenezes(conejos, cruzas, gestaciones, partos, hoy);
 
     const limite = sumarDias(hoy, VENTANA);
     const proximosPartos = prenezes
@@ -121,6 +54,8 @@ export default function AdminDashboard({ conejos, cruzas, gestaciones, partos, o
         <p className="text-sm capitalize text-muted-foreground">{fechaLarga}</p>
         <h1 className="text-2xl font-bold tracking-tight">Resumen del criadero</h1>
       </div>
+
+      <AlertasHoy alertas={alertas} onHecha={onAlertaHecha} />
 
       {/* Indicadores */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">

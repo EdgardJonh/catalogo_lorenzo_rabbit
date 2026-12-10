@@ -19,6 +19,7 @@ import AdminPartoList from "./components/AdminPartoList";
 import AdminAuth from "./components/AdminAuth";
 import AdminConfiguracion from "./components/AdminConfiguracion";
 import AdminDashboard from "./components/AdminDashboard";
+import { CampanaAlertas, useAlertas } from "./components/Alertas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -179,6 +180,8 @@ export default function AdminPage() {
   const handleDeleteCruza     = makeDeleteHandler(id => `/api/cruzas?id=${encodeURIComponent(id)}`,      loadCruzas,      "cruza");
   const handleDeleteGestacion = makeDeleteHandler(id => `/api/gestaciones?id=${encodeURIComponent(id)}`, loadGestaciones, "gestación");
   const handleDeleteParto     = makeDeleteHandler(id => `/api/partos?id=${encodeURIComponent(id)}`,      loadPartos,      "parto");
+
+  const alertas = useAlertas(conejos, cruzas, gestaciones, partos);
 
   const showingForm = showForm || showCruzaForm || showGestacionForm || showPartoForm;
 
@@ -380,6 +383,7 @@ export default function AdminPage() {
           </div>
 
           <div className="ml-auto flex items-center gap-3">
+            <CampanaAlertas alertas={alertas.pendientes} onHecha={alertas.marcarHecha} />
             {/* Título de sección activa */}
             {activeNav && (
               <div className="hidden sm:flex items-center gap-2 text-sm text-muted-foreground">
@@ -446,6 +450,7 @@ export default function AdminPage() {
             <AdminDashboard
               conejos={conejos} cruzas={cruzas} gestaciones={gestaciones} partos={partos}
               onNavigate={handleNavClick}
+              alertas={alertas.pendientes} onAlertaHecha={alertas.marcarHecha}
             />
           )}
 
