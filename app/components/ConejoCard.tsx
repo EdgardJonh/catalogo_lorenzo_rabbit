@@ -109,7 +109,7 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
           quality={70}
           loading="lazy"
         />
-        <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-bold shadow-sm ${disponible ? "bg-emerald-500 text-white" : "bg-gray-800/80 text-white"}`}>
+        <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-bold shadow-sm ${disponible ? "bg-emerald-500 text-white" : "bg-red-500 text-white"}`}>
           {disponible ? "Disponible" : "No disponible"}
         </span>
         {descuento > 0 && disponible && (
@@ -262,7 +262,7 @@ function DetalleConejo({ conejo, titulo, camada, edad, precio, descuento, dispon
   return (
     <div className="flex h-full flex-col gap-5">
       <div className="pr-10 md:pr-12">
-        <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-bold ${disponible ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-600"}`}>
+        <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-bold ${disponible ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"}`}>
           {disponible ? "Disponible" : "No disponible"}
         </span>
         <h2 className="mt-2 text-3xl font-extrabold text-gray-900">{titulo}</h2>
