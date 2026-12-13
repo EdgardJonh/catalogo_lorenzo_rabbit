@@ -1,52 +1,39 @@
 "use client";
-import { useState, useMemo, useEffect } from "react";
-import ConejoCard from "./ConejoCard";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { luckiestGuy, roboto } from "../fonts";
-import VisitUs from "./VisitUs";
-import styles  from "../styles/home.module.css";
-// import Festividad from "./Festividad";
-import Direccion from "./Direccion";
-import CatalogoMenu from "./CatalogoMenu";
+import { FaWhatsapp, FaMapMarkerAlt, FaGlobe, FaSyringe, FaHandHoldingHeart, FaTruck } from "react-icons/fa";
+import { luckiestGuy } from "../fonts";
+import ConejoCard from "./ConejoCard";
+import CatalogoMenu, { type SeccionCatalogo } from "./CatalogoMenu";
 import BienvenidaModal from "./BienvenidaModal";
-import ConejitosDisponiblesBanner from "./ConejitosDisponiblesBanne";
 import type { Camada } from "../../lib/supabase";
-
-interface Conejo {
-  id: string;
-  raza: string;
-  sexo: string;
-  precio: number;
-  tieneDescuento: boolean;
-  fechaNacimiento: string;
-  disponibilidad: string;
-  fotoPrincipal: string;
-  fotosAdicionales: string[];
-  reproductor: boolean;
-  idCruza?: string | null;
-}
+import { type ConejoCatalogo, SITIO_WEB, estaDisponible, fechaLarga, parseFecha, urlWhatsapp } from "./catalogo";
 
 interface CatalogoConejosProps {
-  conejos: Conejo[];
+  conejos: ConejoCatalogo[];
   camadas?: Record<string, Camada>;
   fechaProximaCamada?: string | null;
 }
 
-type SeccionCatalogo = "todos" | "reproductores" | "nueva-camada" | "otros";
+const MENSAJE_GENERAL = "Hola, quiero información sobre los conejos disponibles.";
 
-/** Dentro de cada categoría del catálogo, los conejitos con disponibilidad "Disponible" van primero. */
-function ordenarDisponiblesPrimero(lista: Conejo[]): Conejo[] {
-  return [...lista].sort((a, b) => {
-    const aDisp = a.disponibilidad === "Disponible";
-    const bDisp = b.disponibilidad === "Disponible";
-    if (aDisp === bDisp) return 0;
-    return aDisp ? -1 : 1;
-  });
+/** Disponibles primero; dentro de cada grupo, los más jóvenes primero. */
+function ordenar(lista: ConejoCatalogo[]) {
+  const t = (c: ConejoCatalogo) => parseFecha(c.fechaNacimiento)?.getTime() ?? 0;
+  return [...lista].sort((a, b) => Number(estaDisponible(b)) - Number(estaDisponible(a)) || t(b) - t(a));
 }
 
+const GRUPOS: { id: Exclude<SeccionCatalogo, "todos">; titulo: string; descripcion: string }[] = [
+  { id: "nueva-camada", titulo: "Nueva camada", descripcion: "Nacidos en los últimos 3 meses" },
+  { id: "otros", titulo: "Jóvenes y adultos", descripcion: "Conejitos con más de 3 meses" },
+  { id: "reproductores", titulo: "Nuestros reproductores", descripcion: "Los padres de nuestras camadas, de excelente calidad genética" },
+];
+
 export default function CatalogoConejos({ conejos, camadas = {}, fechaProximaCamada }: CatalogoConejosProps) {
-  const [seccionActiva, setSeccionActiva] = useState<SeccionCatalogo>("todos");
-  const [enLinea, setEnLinea] = useState<boolean | undefined>(undefined);
+  const [seccion, setSeccion] = useState<SeccionCatalogo>("todos");
+  const [raza, setRaza] = useState("");
+  const [sexo, setSexo] = useState("");
+  const [enLinea, setEnLinea] = useState(true);
   const [mostrarBienvenida, setMostrarBienvenida] = useState<boolean | undefined>(undefined);
 
   useEffect(() => {
@@ -60,245 +47,230 @@ export default function CatalogoConejos({ conejos, camadas = {}, fechaProximaCam
     };
   }, []);
 
-  const sinConexion = enLinea === false;
-
-  // Función para parsear fecha DD-MM-YYYY a Date
-  const parseFechaNacimiento = (fechaStr: string): Date | null => {
-    try {
-      // Formato esperado: DD-MM-YYYY
-      const partes = fechaStr.split('-');
-      if (partes.length !== 3) return null;
-      
-      const dia = parseInt(partes[0], 10);
-      const mes = parseInt(partes[1], 10) - 1; // Los meses en JS son 0-indexed
-      const año = parseInt(partes[2], 10);
-      
-      if (isNaN(dia) || isNaN(mes) || isNaN(año)) return null;
-      
-      const fecha = new Date(año, mes, dia);
-      // Normalizar a medianoche para comparar solo fechas
-      fecha.setHours(0, 0, 0, 0);
-      // Validar que la fecha es válida
-      if (fecha.getDate() !== dia || fecha.getMonth() !== mes || fecha.getFullYear() !== año) {
-        return null;
+  // Separar en grupos: reproductores, nueva camada (últimos 3 meses) y el resto
+  const grupos = useMemo(() => {
+    const limite = new Date();
+    limite.setMonth(limite.getMonth() - 3);
+    limite.setHours(0, 0, 0, 0);
+    const g: Record<Exclude<SeccionCatalogo, "todos">, ConejoCatalogo[]> = { "nueva-camada": [], otros: [], reproductores: [] };
+    for (const c of conejos) {
+      if (c.reproductor) g.reproductores.push(c);
+      else {
+        const nac = parseFecha(c.fechaNacimiento);
+        (nac && nac >= limite ? g["nueva-camada"] : g.otros).push(c);
       }
-      
-      return fecha;
-    } catch {
-      return null;
     }
-  };
+    return g;
+  }, [conejos]);
 
-  // Calcular fecha de hace 3 meses (solo fecha, sin hora)
-  const fechaLimite = useMemo(() => {
-    const hoy = new Date();
-    const hace3Meses = new Date();
-    hace3Meses.setMonth(hoy.getMonth() - 3);
-    // Normalizar a medianoche para comparar solo fechas
-    hace3Meses.setHours(0, 0, 0, 0);
-    return hace3Meses;
-  }, []);
+  const razas = useMemo(() => [...new Set(conejos.map(c => c.raza).filter(Boolean))].sort(), [conejos]);
+  const filtrar = (lista: ConejoCatalogo[]) =>
+    ordenar(lista.filter(c => (!raza || c.raza === raza) && (!sexo || c.sexo === sexo)));
 
-  // Separar conejitos: reproductores, nueva camada (últimos 3 meses) y resto
-  const { reproductores, nuevaCamada, restoConejos } = useMemo(() => {
-    const reproductoresList = conejos.filter(conejo => conejo.reproductor === true);
-    const conejosVenta = conejos.filter(conejo => conejo.reproductor === false);
-    
-    const nuevaCamadaList: typeof conejos = [];
-    const restoConejosList: typeof conejos = [];
-    
-    conejosVenta.forEach(conejo => {
-      const fechaNac = parseFechaNacimiento(conejo.fechaNacimiento);
-      
-      if (fechaNac) {
-        // Si nació en los últimos 3 meses, va a nueva camada
-        if (fechaNac >= fechaLimite) {
-          nuevaCamadaList.push(conejo);
-        } else {
-          // Si tiene más de 3 meses, va a otros conejitos
-          restoConejosList.push(conejo);
-        }
-      } else {
-        // Si no se puede parsear la fecha, lo ponemos en otros conejitos por defecto
-        restoConejosList.push(conejo);
-      }
-    });
-    
-    return {
-      reproductores: ordenarDisponiblesPrimero(reproductoresList),
-      nuevaCamada: ordenarDisponiblesPrimero(nuevaCamadaList),
-      restoConejos: ordenarDisponiblesPrimero(restoConejosList),
-    };
-  }, [conejos, fechaLimite]);
-
-  // Contadores para el menú
-  const contadores = {
+  const contadores: Record<SeccionCatalogo, number> = {
     todos: conejos.length,
-    reproductores: reproductores.length,
-    nuevaCamada: nuevaCamada.length,
-    otros: restoConejos.length,
+    "nueva-camada": grupos["nueva-camada"].length,
+    otros: grupos.otros.length,
+    reproductores: grupos.reproductores.length,
   };
 
-  // Determinar qué secciones mostrar según la selección
-  const mostrarReproductores = seccionActiva === "todos" || seccionActiva === "reproductores";
-  const mostrarNuevaCamada = seccionActiva === "todos" || seccionActiva === "nueva-camada";
-  const mostrarOtros = seccionActiva === "todos" || seccionActiva === "otros";
+  const visibles = GRUPOS
+    .filter(g => seccion === "todos" || seccion === g.id)
+    .map(g => ({ ...g, lista: filtrar(grupos[g.id]) }))
+    .filter(g => g.lista.length > 0);
+
+  const disponibles = conejos.filter(c => estaDisponible(c) && !c.reproductor).length;
+
+  // La fecha de la próxima camada solo se muestra si aún no pasa
+  const hoy = new Date();
+  const hoyISO = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
+  const proximaCamada = fechaProximaCamada && fechaProximaCamada >= hoyISO ? fechaLarga(fechaProximaCamada) : null;
 
   return (
-    <section>
-      <BienvenidaModal
-        open={mostrarBienvenida}
-        onClose={() => setMostrarBienvenida(false)}
-      />
-      {/* Header con Logo */}
-      <div className="text-center mb-8">
-        {/* Logo del Criadero con fondo circular naranja */}
-        <div className="flex justify-center mb-4">
-          <span className="inline-flex items-center justify-center rounded-full bg-orange-500 w-28 h-28">
-            <Image
-              src="/logos/lorenzo-png.png"
-              alt="Logo del Criadero"
-              width={90}
-              height={90}
-              className="h-20 w-20 object-contain"
-              priority
+    <div className="min-h-screen bg-[#f7f4fc] text-gray-900">
+      <BienvenidaModal open={mostrarBienvenida} onClose={() => setMostrarBienvenida(false)} />
+
+      {/* ── Encabezado ── */}
+      <header className="sticky top-0 z-40 border-b border-violet-100/80 bg-white/85 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4 sm:px-6">
+          <a href="#inicio" className="flex items-center gap-3">
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-violet-700 p-1 shadow-md shadow-violet-700/30">
+              <Image src="/logos/logo-blanco.png" alt="" width={40} height={34} className="h-auto w-full" priority />
+            </span>
+            <span className="leading-tight">
+              <span className={`${luckiestGuy.className} block text-lg tracking-wide text-violet-800`}>LorenZo Rabbit</span>
+              <span className="block text-xs text-gray-500">Criadero · Osorno</span>
+            </span>
+          </a>
+          <nav className="ml-auto hidden items-center gap-1 text-sm font-medium text-gray-600 md:flex">
+            <a href="#catalogo" className="rounded-full px-3 py-2 hover:bg-violet-50 hover:text-violet-700">Conejitos</a>
+            <button type="button" onClick={() => setMostrarBienvenida(true)} className="rounded-full px-3 py-2 hover:bg-violet-50 hover:text-violet-700">Cómo reservar</button>
+            <a href="#contacto" className="rounded-full px-3 py-2 hover:bg-violet-50 hover:text-violet-700">Contacto</a>
+          </nav>
+          <a
+            href={urlWhatsapp(MENSAJE_GENERAL)} target="_blank" rel="noopener noreferrer"
+            className="ml-auto inline-flex items-center gap-2 rounded-full bg-emerald-500 px-4 py-2 text-sm font-bold text-white shadow-sm hover:bg-emerald-600 md:ml-2"
+          >
+            <FaWhatsapp className="text-base" /> <span className="hidden sm:inline">WhatsApp</span>
+          </a>
+        </div>
+      </header>
+
+      <main id="inicio" className="mx-auto max-w-6xl px-4 pb-24 sm:px-6">
+        {/* ── Portada ── */}
+        <section className="relative mt-6 overflow-hidden rounded-[2rem] bg-gradient-to-br from-violet-800 via-violet-700 to-fuchsia-600 px-6 py-10 text-white shadow-xl shadow-violet-900/20 sm:px-10 sm:py-14">
+          <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-white/10 blur-2xl" aria-hidden />
+          <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-orange-400/20 blur-3xl" aria-hidden />
+          <div className="relative grid items-center gap-8 md:grid-cols-[1.4fr_1fr]">
+            <div>
+              <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur-sm">
+                <FaMapMarkerAlt /> Osorno, Región de Los Lagos
+              </p>
+              <h1 className={`${luckiestGuy.className} mt-4 text-4xl leading-[1.05] tracking-wide sm:text-5xl`}>
+                ¡Bienvenidos a <span className="text-yellow-300">LorenZo Rabbit</span>!
+              </h1>
+              <p className="mt-4 max-w-md text-base text-violet-100 sm:text-lg">
+                Conejitos Mini Lop, Holland Lop y Fuzzy Lop criados con cariño. Elige el tuyo y resérvalo por WhatsApp.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <a href="#catalogo" className="rounded-full bg-yellow-300 px-6 py-3 font-bold text-violet-950 shadow-lg transition-transform hover:-translate-y-0.5">
+                  Ver conejitos
+                </a>
+                <button type="button" onClick={() => setMostrarBienvenida(true)} className="rounded-full border border-white/40 px-6 py-3 font-semibold text-white hover:bg-white/10">
+                  ¿Cómo reservar?
+                </button>
+              </div>
+              <div className="mt-7 flex flex-wrap gap-2 text-sm">
+                {disponibles > 0 && (
+                  <span className="rounded-2xl bg-white/15 px-4 py-2 backdrop-blur-sm">
+                    <b className="text-lg">{disponibles}</b> {disponibles === 1 ? "conejito disponible" : "conejitos disponibles"}
+                  </span>
+                )}
+                {proximaCamada && (
+                  <span className="rounded-2xl bg-white/15 px-4 py-2 backdrop-blur-sm">
+                    🍼 Próxima camada: <b>{proximaCamada}</b>
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="mx-auto hidden w-full max-w-xs md:block">
+              <Image src="/logos/logo-blanco.png" alt="Logo LorenZo Criadero Rabbit" width={640} height={548} className="h-auto w-full drop-shadow-2xl" priority />
+            </div>
+          </div>
+        </section>
+
+        {/* ── Beneficios ── */}
+        <section className="mt-6 grid gap-3 sm:grid-cols-3">
+          {[
+            { icono: <FaSyringe />, titulo: "Desparasitados y vitaminizados", texto: "Todos se entregan sanos y listos para su nuevo hogar.", clase: "bg-emerald-100 text-emerald-600" },
+            { icono: <FaHandHoldingHeart />, titulo: "Reserva con el 50 %", texto: "El resto lo pagas el día de la entrega.", clase: "bg-violet-100 text-violet-600" },
+            { icono: <FaTruck />, titulo: "Entrega en Osorno", texto: "Punto de entrega gratis o despacho a domicilio.", clase: "bg-orange-100 text-orange-600" },
+          ].map(b => (
+            <div key={b.titulo} className="flex items-start gap-3 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5">
+              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-lg ${b.clase}`}>{b.icono}</span>
+              <div>
+                <p className="font-semibold text-gray-900">{b.titulo}</p>
+                <p className="text-sm text-gray-500">{b.texto}</p>
+              </div>
+            </div>
+          ))}
+        </section>
+
+        {/* ── Catálogo ── */}
+        <section id="catalogo" className="scroll-mt-20 pt-12">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <h2 className={`${luckiestGuy.className} text-3xl tracking-wide text-violet-900 sm:text-4xl`}>Catálogo de conejitos</h2>
+              <p className="text-gray-500">Toca una foto para ver la galería completa.</p>
+            </div>
+          </div>
+
+          {!enLinea ? (
+            <EstadoVacio emoji="📶" titulo="Sin conexión a internet" texto="No podemos mostrar el catálogo sin conexión. Comprueba tu red y vuelve a intentarlo." />
+          ) : conejos.length === 0 ? (
+            <EstadoVacio
+              emoji="🐰" titulo="¡Gracias por visitarnos!"
+              texto={proximaCamada ? `Por ahora no hay conejitos publicados. Nuestra próxima camada llega el ${proximaCamada}.` : "Por el momento no tenemos conejitos disponibles, ¡regresa pronto!"}
             />
-          </span>
-        </div>
-        {/* Títulos con fuentes personalizadas */}
-        <div className="text-center mb-4">
-           <h1 className={`${luckiestGuy.className} text-3xl md:text-4xl font-bold text-purple-400 mb-1}`}>
-        ¡Bienvenidos a <span className={`${luckiestGuy.className} text-4xl text-gray-50`}>LorenZo Rabbit</span>!
-      </h1>
-        {/* <h1 className={`${luckiestGuy.className} text-5xl text-gray-400 font-bold mb-0`}>LorenZo Rabbit</h1> */}
-         <p className={`${roboto.className} text-gray-400 mb-6  mx-auto}`}>
-        Descubre el adorable mundo de nuestros conejitos y vive una experiencia única.
-      </p>
-      
-        </div>
-        
-        {/* <p className={`${roboto.className} text-2xl text-gray-50 mb-2 mt-2`}>Catálogo de Conejos</p> */}
-      </div>
-      {/* Titulo de catalogo */}
-      <h2 className={`${luckiestGuy.className} text-3xl md:text-4xl font-bold text-gray-50 mb-6 text-center`}>
-        Catálogo de <span className={`${luckiestGuy.className} text-3xl md:text-4xl font-bold text-purple-400 mb-6`}>Conejos</span>
-      </h2>
-      <div >
-        {/* <Festividad /> */}
-      </div>
-      <div className={`${roboto.className} max-w-6xl mx-auto pb-3  px-4 sm:px-6 lg:px-8`}>
-         <Direccion />
-         
-         </div>
-      {/* Banner de conejitos disponibles */}
-      <ConejitosDisponiblesBanner fechaProximaCamada={fechaProximaCamada} />
-      {/* Botón para abrir instrucciones de reserva */}
-      <div className="flex justify-center mb-6">
-        <button
-          onClick={() => setMostrarBienvenida(true)}
-          className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 hover:border-purple-400/70 text-purple-200 hover:text-white text-sm font-medium transition-all"
-        >
-          <span>🐇</span> ¿Cómo hacer una reserva?
-        </button>
-      </div>
+          ) : (
+            <>
+              <div className="sticky top-16 z-30 -mx-4 bg-[#f7f4fc]/90 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6">
+                <CatalogoMenu
+                  seccionActiva={seccion} onSeccionChange={setSeccion} contadores={contadores}
+                  razas={razas} raza={raza} onRazaChange={setRaza} sexo={sexo} onSexoChange={setSexo}
+                />
+              </div>
 
-      {/* Menú y listas: solo con conexión (el catálogo en vivo no debe mostrarse offline ni datos en caché obsoletos) */}
-      {!sinConexion && (
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
-          <CatalogoMenu
-            seccionActiva={seccionActiva}
-            onSeccionChange={setSeccionActiva}
-            contadores={contadores}
-          />
-        </div>
-      )}
+              {visibles.length === 0 ? (
+                <EstadoVacio
+                  emoji="🔍" titulo="Sin resultados"
+                  texto="No hay conejitos con esos filtros."
+                  accion={{ texto: "Quitar filtros", onClick: () => { setRaza(""); setSexo(""); setSeccion("todos"); } }}
+                />
+              ) : (
+                <div className="mt-4 space-y-12">
+                  {visibles.map(g => (
+                    <div key={g.id}>
+                      <div className="mb-4 flex items-baseline gap-3">
+                        <h3 className="text-xl font-bold text-gray-900 sm:text-2xl">{g.titulo}</h3>
+                        <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-sm font-semibold text-violet-700">{g.lista.length}</span>
+                        <p className="hidden text-sm text-gray-500 sm:block">{g.descripcion}</p>
+                      </div>
+                      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        {g.lista.map(c => (
+                          <ConejoCard key={c.id} conejo={c} camada={c.idCruza ? camadas[c.idCruza] : undefined} />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      </main>
 
-      {sinConexion ? (
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-12">
-          <div className="bg-gradient-to-r from-amber-900/30 to-orange-900/30 rounded-xl p-12 border border-amber-500/40 text-center">
-            <div className="text-6xl mb-6">📶</div>
-            <h3 className={`${luckiestGuy.className} text-3xl md:text-4xl font-bold text-amber-300 mb-4`}>
-              Sin conexión a internet
-            </h3>
-            <p className="text-lg md:text-xl text-gray-300 mb-2">
-              No podemos mostrar el catálogo de conejitos sin una conexión activa.
-            </p>
-            <p className="text-base md:text-lg text-gray-400">
-              Comprueba tu red y vuelve a intentarlo.
-            </p>
+      {/* ── Contacto ── */}
+      <footer id="contacto" className="bg-violet-950 text-violet-100">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-3">
+          <div className="flex items-center gap-4">
+            <Image src="/logos/logo-blanco.png" alt="" width={96} height={82} className="h-auto w-24" />
+            <p className="text-sm text-violet-300">Criadero de conejos de raza en el sur de Chile.</p>
+          </div>
+          <div className="space-y-3 text-sm">
+            <p className="font-semibold uppercase tracking-wide text-white">Dónde estamos</p>
+            <p className="flex items-start gap-2"><FaMapMarkerAlt className="mt-0.5 shrink-0 text-orange-300" /> Osorno, Región de Los Lagos, Chile 🗻</p>
+            <p className="text-violet-300">Punto de entrega: Ruta U-40 km 4, ruta al mar.</p>
+          </div>
+          <div className="space-y-3 text-sm">
+            <p className="font-semibold uppercase tracking-wide text-white">Contacto</p>
+            <a href={urlWhatsapp(MENSAJE_GENERAL)} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-white">
+              <FaWhatsapp className="text-emerald-400" /> +56 9 6270 2742
+            </a>
+            <a href={SITIO_WEB} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2 hover:text-white">
+              <FaGlobe className="text-sky-300" /> criaderolorenzo.cl
+            </a>
           </div>
         </div>
-      ) : (
-        <>
-          {/* Mensaje cuando no hay conejos disponibles */}
-          {conejos.length === 0 && (
-            <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 mb-12">
-              <div className="bg-gradient-to-r from-purple-900/30 to-indigo-800/30 rounded-xl p-12 border border-purple-500/40 text-center">
-                <div className="text-6xl mb-6">🐰</div>
-                <h3 className={`${luckiestGuy.className} text-3xl md:text-4xl font-bold text-purple-400 mb-4`}>
-                  ¡Hola!
-                </h3>
-                <p className="text-xl md:text-2xl text-gray-300 mb-2">
-                  Gracias por estar aquí
-                </p>
-                <p className="text-lg md:text-xl text-gray-400">
-                  Por el momento no tenemos conejitos disponibles, ¡regresa pronto!
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Conejitos Reproductores */}
-          {mostrarReproductores && reproductores.length > 0 && (
-            <div className="mb-12 bg-gradient-to-r from-purple-900/20 to-indigo-800/20 rounded-xl p-8 border border-purple-500/40">
-              <h3 className={`${luckiestGuy.className} text-2xl md:text-3xl font-bold text-purple-400 mb-6 text-center`}>
-                🐇 Conejitos Reproductores 🐇
-              </h3>
-              <p className="text-center text-gray-300 mb-6 text-sm md:text-base">
-                Nuestros reproductores de excelente calidad genética
-              </p>
-              <div className="grid gap-8 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                {reproductores.map((conejo) => (
-                  <ConejoCard key={conejo.id} conejo={conejo} camada={conejo.idCruza ? camadas[conejo.idCruza] : undefined} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Nueva Camada Disponible */}
-          {mostrarNuevaCamada && nuevaCamada.length > 0 && (
-            <div className="mb-12 bg-gradient-to-r from-green-900/20 to-emerald-800/20 rounded-xl p-8 border border-green-500/40">
-              <h3 className={`${luckiestGuy.className} text-2xl md:text-3xl font-bold text-green-400 mb-6 text-center`}>
-                🐰 Nueva Camada Disponible 🐰
-              </h3>
-              <div className="grid gap-8 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                {nuevaCamada.map((conejo) => (
-                  <ConejoCard key={conejo.id} conejo={conejo} camada={conejo.idCruza ? camadas[conejo.idCruza] : undefined} />
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Resto de Conejos */}
-          {mostrarOtros && restoConejos.length > 0 && (
-            <div>
-              <h3 className={`${luckiestGuy.className} text-2xl md:text-3xl font-bold text-gray-50 mb-6 text-center`}>
-                Otros Conejitos Disponibles
-              </h3>
-              <div className="grid gap-8 grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                {restoConejos.map((conejo) => (
-                  <ConejoCard key={conejo.id} conejo={conejo} camada={conejo.idCruza ? camadas[conejo.idCruza] : undefined} />
-                ))}
-              </div>
-            </div>
-          )}
-        </>
-      )}
-      
-      <div className="text-center mt-12">
-        <VisitUs />
-      </div>
-      
-    </section>
+        <p className="border-t border-white/10 py-4 text-center text-xs text-violet-400">
+          © {new Date().getFullYear()} Criadero LorenZo Rabbit
+        </p>
+      </footer>
+    </div>
   );
-} 
+}
+
+function EstadoVacio({ emoji, titulo, texto, accion }: { emoji: string; titulo: string; texto: string; accion?: { texto: string; onClick: () => void } }) {
+  return (
+    <div className="mx-auto mt-4 max-w-xl rounded-3xl bg-white px-6 py-12 text-center shadow-sm ring-1 ring-black/5">
+      <p className="text-5xl" aria-hidden>{emoji}</p>
+      <h3 className={`${luckiestGuy.className} mt-4 text-2xl tracking-wide text-violet-800`}>{titulo}</h3>
+      <p className="mt-2 text-gray-500">{texto}</p>
+      {accion && (
+        <button type="button" onClick={accion.onClick} className="mt-5 rounded-full bg-violet-600 px-5 py-2.5 font-semibold text-white hover:bg-violet-700">
+          {accion.texto}
+        </button>
+      )}
+    </div>
+  );
+}

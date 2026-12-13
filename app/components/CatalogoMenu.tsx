@@ -1,111 +1,87 @@
 "use client";
-import { luckiestGuy } from "../fonts";
-import { FaSeedling, FaBaby, FaPaw } from "react-icons/fa";
 
-type SeccionCatalogo = "todos" | "reproductores" | "nueva-camada" | "otros";
+export type SeccionCatalogo = "todos" | "nueva-camada" | "otros" | "reproductores";
 
 interface CatalogoMenuProps {
   seccionActiva: SeccionCatalogo;
   onSeccionChange: (seccion: SeccionCatalogo) => void;
-  contadores: {
-    todos: number;
-    reproductores: number;
-    nuevaCamada: number;
-    otros: number;
-  };
+  contadores: Record<SeccionCatalogo, number>;
+  razas: string[];
+  raza: string;
+  onRazaChange: (raza: string) => void;
+  sexo: string;
+  onSexoChange: (sexo: string) => void;
 }
 
-export default function CatalogoMenu({
-  seccionActiva,
-  onSeccionChange,
-  contadores,
-}: CatalogoMenuProps) {
-  const secciones = [
-    {
-      id: "todos" as SeccionCatalogo,
-      label: "Todos",
-      icon: FaPaw,
-      color: "blue",
-      count: contadores.todos,
-    },
-    {
-      id: "reproductores" as SeccionCatalogo,
-      label: "Reproductores",
-      icon: FaSeedling,
-      color: "purple",
-      count: contadores.reproductores,
-    },
-    {
-      id: "nueva-camada" as SeccionCatalogo,
-      label: "Nueva Camada",
-      icon: FaBaby,
-      color: "green",
-      count: contadores.nuevaCamada,
-    },
-    {
-      id: "otros" as SeccionCatalogo,
-      label: "Otros Conejitos",
-      icon: FaPaw,
-      color: "gray",
-      count: contadores.otros,
-    },
-  ];
+const SECCIONES: { id: SeccionCatalogo; label: string; emoji: string }[] = [
+  { id: "todos", label: "Todos", emoji: "🐾" },
+  { id: "nueva-camada", label: "Nueva camada", emoji: "🍼" },
+  { id: "otros", label: "Jóvenes y adultos", emoji: "🐇" },
+  { id: "reproductores", label: "Reproductores", emoji: "🌱" },
+];
 
+function Chip({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <div className="mb-8 flex flex-wrap justify-center gap-4">
-      {secciones.map((seccion) => {
-        const Icon = seccion.icon;
-        const isActive = seccionActiva === seccion.id;
-        const bgColorClass = {
-          blue: "bg-blue-500",
-          purple: "bg-purple-500",
-          green: "bg-green-500",
-          gray: "bg-gray-500",
-        }[seccion.color];
-
-        const hoverColorClass = {
-          blue: "hover:bg-blue-600",
-          purple: "hover:bg-purple-600",
-          green: "hover:bg-green-600",
-          gray: "hover:bg-gray-600",
-        }[seccion.color];
-
-        const activeBorderClass = {
-          blue: "border-blue-400",
-          purple: "border-purple-400",
-          green: "border-green-400",
-          gray: "border-gray-400",
-        }[seccion.color];
-
-        return (
-          <button
-            key={seccion.id}
-            onClick={() => onSeccionChange(seccion.id)}
-            className={`flex items-center gap-2 px-6 py-3 rounded-xl font-semibold text-white transition-all duration-300 transform ${
-              isActive
-                ? `${bgColorClass} ${activeBorderClass} border-2 shadow-lg scale-105`
-                : `bg-gray-700 ${hoverColorClass} border-2 border-transparent hover:scale-105`
-            }`}
-          >
-            <Icon className="text-lg" />
-            <span className={`${luckiestGuy.className} text-base md:text-lg`}>
-              {seccion.label}
-            </span>
-            {seccion.count > 0 && (
-              <span
-                className={`ml-1 px-2 py-0.5 rounded-full text-xs font-bold ${
-                  isActive
-                    ? "bg-white bg-opacity-20"
-                    : "bg-white bg-opacity-10"
-                }`}
-              >
-                {seccion.count}
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={activo}
+      className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
+        activo
+          ? "border-violet-600 bg-violet-600 text-white"
+          : "border-gray-200 bg-white text-gray-600 hover:border-violet-300 hover:text-violet-700"
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 
+export default function CatalogoMenu({
+  seccionActiva, onSeccionChange, contadores, razas, raza, onRazaChange, sexo, onSexoChange,
+}: CatalogoMenuProps) {
+  return (
+    <div className="space-y-3">
+      {/* Secciones */}
+      <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
+        <div className="inline-flex gap-1 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-black/5">
+          {SECCIONES.filter(s => s.id === "todos" || contadores[s.id] > 0).map(s => {
+            const activa = seccionActiva === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => onSeccionChange(s.id)}
+                aria-pressed={activa}
+                className={`flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all ${
+                  activa ? "bg-violet-600 text-white shadow-md shadow-violet-600/25" : "text-gray-600 hover:bg-violet-50 hover:text-violet-700"
+                }`}
+              >
+                <span aria-hidden>{s.emoji}</span>
+                {s.label}
+                <span className={`rounded-full px-2 py-0.5 text-xs ${activa ? "bg-white/20" : "bg-gray-100 text-gray-500"}`}>
+                  {contadores[s.id]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Filtros */}
+      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0">
+        {razas.length > 1 && (
+          <>
+            <Chip activo={raza === ""} onClick={() => onRazaChange("")}>Todas las razas</Chip>
+            {razas.map(r => (
+              <Chip key={r} activo={raza === r} onClick={() => onRazaChange(raza === r ? "" : r)}>{r}</Chip>
+            ))}
+            <span className="mx-1 h-5 w-px shrink-0 bg-gray-200" aria-hidden />
+          </>
+        )}
+        <Chip activo={sexo === "Macho"} onClick={() => onSexoChange(sexo === "Macho" ? "" : "Macho")}>♂ Machos</Chip>
+        <Chip activo={sexo === "Hembra"} onClick={() => onSexoChange(sexo === "Hembra" ? "" : "Hembra")}>♀ Hembras</Chip>
+      </div>
+    </div>
+  );
+}

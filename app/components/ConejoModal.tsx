@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { FaTimes, FaChevronLeft, FaChevronRight, FaExpand, FaCompress } from "react-icons/fa";
+import { FaTimes, FaChevronLeft, FaChevronRight, FaExpand, FaCompress, FaThLarge } from "react-icons/fa";
 import Image from "next/image";
 
 export default function ConejoModal({ fotos, onClose, id }: { fotos: string[]; onClose: () => void; id: string }) {
@@ -19,7 +19,7 @@ export default function ConejoModal({ fotos, onClose, id }: { fotos: string[]; o
   };
 
   const toggleFullscreen = () => {
-    setIsFullscreen(!isFullscreen);
+    setIsFullscreen(f => !f);
   };
 
 
@@ -43,14 +43,14 @@ export default function ConejoModal({ fotos, onClose, id }: { fotos: string[]; o
           break;
         case 't':
         case 'T':
-          setShowThumbnails(!showThumbnails);
+          setShowThumbnails(t => !t);
           break;
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [showThumbnails]);
+  }, []);
 
   // Reset loading state when image changes
   useEffect(() => {
@@ -81,7 +81,7 @@ export default function ConejoModal({ fotos, onClose, id }: { fotos: string[]; o
       className={`fixed inset-0 z-[9999] flex items-center justify-center transition-all duration-300 ${
         isFullscreen 
           ? 'bg-black' 
-          : 'bg-black bg-opacity-80 backdrop-blur-sm'
+          : 'bg-black/80 backdrop-blur-sm'
       }`}
       onClick={handleBackdropClick}
     >
@@ -92,7 +92,7 @@ export default function ConejoModal({ fotos, onClose, id }: { fotos: string[]; o
       }`}>
         {/* Header */}
         <div className={`absolute top-0 left-0 right-0 z-10 flex justify-between items-center p-4 transition-all duration-300 ${
-          isFullscreen ? 'bg-black bg-opacity-50' : 'bg-white rounded-t-xl shadow-lg'
+          isFullscreen ? 'bg-black/50' : 'bg-white rounded-t-xl shadow-lg'
         }`}>
           <div className="flex items-center gap-4">
             <h3 className={`text-lg font-bold ${isFullscreen ? 'text-white' : 'text-gray-800'}`}>
@@ -105,18 +105,18 @@ export default function ConejoModal({ fotos, onClose, id }: { fotos: string[]; o
               onClick={() => setShowThumbnails(!showThumbnails)}
               className={`p-2 rounded-full transition-colors ${
                 isFullscreen 
-                  ? 'hover:bg-white hover:bg-opacity-20 text-white' 
+                  ? 'hover:bg-white/20 text-white' 
                   : 'hover:bg-gray-100 text-gray-600'
               }`}
-              aria-label="Toggle thumbnails"
+              aria-label="Mostrar u ocultar miniaturas"
             >
-              <span className="text-xs font-medium">T</span>
+              <FaThLarge size={15} />
             </button>
             <button
               onClick={toggleFullscreen}
               className={`p-2 rounded-full transition-colors ${
                 isFullscreen 
-                  ? 'hover:bg-white hover:bg-opacity-20 text-white' 
+                  ? 'hover:bg-white/20 text-white' 
                   : 'hover:bg-gray-100 text-gray-600'
               }`}
               aria-label={isFullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
@@ -126,7 +126,7 @@ export default function ConejoModal({ fotos, onClose, id }: { fotos: string[]; o
             <button
               className={`p-2 rounded-full transition-colors ${
                 isFullscreen 
-                  ? 'hover:bg-white hover:bg-opacity-20 text-white' 
+                  ? 'hover:bg-white/20 text-white' 
                   : 'hover:bg-gray-100 text-gray-500 hover:text-red-500'
               }`}
               onClick={onClose}
@@ -148,7 +148,7 @@ export default function ConejoModal({ fotos, onClose, id }: { fotos: string[]; o
           }`}>
             {isLoading && (
               <div className="absolute inset-0 flex items-center justify-center bg-gray-100 rounded-lg">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600"></div>
               </div>
             )}
             <Image
@@ -175,8 +175,8 @@ export default function ConejoModal({ fotos, onClose, id }: { fotos: string[]; o
                 onClick={prev} 
                 className={`absolute left-4 top-1/2 transform -translate-y-1/2 p-3 rounded-full transition-all duration-200 ${
                   isFullscreen
-                    ? 'bg-black bg-opacity-50 hover:bg-opacity-70 text-white'
-                    : 'bg-white bg-opacity-90 hover:bg-opacity-100 text-gray-700 hover:text-blue-600'
+                    ? 'bg-black/50 hover:bg-black/70 text-white'
+                    : 'bg-white/90 hover:bg-white text-gray-700 hover:text-violet-600'
                 } shadow-lg hover:shadow-xl`}
                 aria-label="Foto anterior"
               >
@@ -186,8 +186,8 @@ export default function ConejoModal({ fotos, onClose, id }: { fotos: string[]; o
                 onClick={next} 
                 className={`absolute right-4 top-1/2 transform -translate-y-1/2 p-3 rounded-full transition-all duration-200 ${
                   isFullscreen
-                    ? 'bg-black bg-opacity-50 hover:bg-opacity-70 text-white'
-                    : 'bg-white bg-opacity-90 hover:bg-opacity-100 text-gray-700 hover:text-blue-600'
+                    ? 'bg-black/50 hover:bg-black/70 text-white'
+                    : 'bg-white/90 hover:bg-white text-gray-700 hover:text-violet-600'
                 } shadow-lg hover:shadow-xl`}
                 aria-label="Foto siguiente"
               >
@@ -201,7 +201,7 @@ export default function ConejoModal({ fotos, onClose, id }: { fotos: string[]; o
         {showThumbnails && fotos.length > 1 && (
           <div className={`absolute bottom-0 left-0 right-0 z-10 p-4 transition-all duration-300 ${
             isFullscreen 
-              ? 'bg-black bg-opacity-50' 
+              ? 'bg-black/50' 
               : 'bg-white rounded-b-xl shadow-lg'
           }`}>
             <div className="flex gap-3 justify-center overflow-x-auto pb-2">
@@ -210,8 +210,8 @@ export default function ConejoModal({ fotos, onClose, id }: { fotos: string[]; o
                   key={i}
                   className={`relative flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-all duration-200 ${
                     i === index 
-                      ? 'border-blue-500 shadow-lg scale-105' 
-                      : 'border-gray-300 hover:border-blue-300 hover:scale-105'
+                      ? 'border-violet-500 shadow-lg scale-105' 
+                      : 'border-gray-300 hover:border-violet-300 hover:scale-105'
                   }`}
                   onClick={() => setIndex(i)}
                   aria-label={`Ver foto ${i + 1}`}
@@ -234,10 +234,10 @@ export default function ConejoModal({ fotos, onClose, id }: { fotos: string[]; o
 
         {/* Keyboard Shortcuts Help */}
         {!isFullscreen && (
-          <div className="absolute bottom-4 right-4 bg-black bg-opacity-75 text-white text-xs p-2 rounded-lg opacity-0 hover:opacity-100 transition-opacity duration-300">
+          <div className="absolute bottom-4 right-4 bg-black/75 text-white text-xs p-2 rounded-lg opacity-0 hover:opacity-100 transition-opacity duration-300">
             <div>← → Navegar</div>
             <div>F Pantalla completa</div>
-            <div>T Thumbnails</div>
+            <div>T Miniaturas</div>
             <div>ESC Cerrar</div>
           </div>
         )}
