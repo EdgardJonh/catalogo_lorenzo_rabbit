@@ -130,7 +130,7 @@ export default function BienvenidaModal({ open, onClose }: BienvenidaModalProps)
             <div className="flex items-start gap-2">
               <FaMapMarkerAlt className="text-purple-400 mt-0.5 flex-shrink-0" size={13} />
               <p className="text-gray-300 text-xs">
-                <span className="text-white font-medium">Punto de entrega</span> — Ruta U40 km 4, ruta al mar (sin costo adicional).
+                <span className="text-white font-medium">Punto de entrega</span> — Ruta U-40, camino a Maicolpué km 4 (gratis). Referencia: por donde están las canchas de baby fútbol Espacio al Mar.
               </p>
             </div>
 

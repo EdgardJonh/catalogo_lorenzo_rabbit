@@ -1,247 +1,171 @@
 "use client";
-import { useState, useEffect } from "react";
-import { FaTimes, FaChevronLeft, FaChevronRight, FaExpand, FaCompress, FaThLarge } from "react-icons/fa";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Image from "next/image";
+import { FaTimes, FaChevronLeft, FaChevronRight } from "react-icons/fa";
+import { sinOptimizar } from "./catalogo";
 
-export default function ConejoModal({ fotos, onClose, id }: { fotos: string[]; onClose: () => void; id: string }) {
+interface ConejoModalProps {
+  fotos: string[];
+  onClose: () => void;
+  /** Título de la ventana (nombre o código del conejito) */
+  id: string;
+  /** Panel de información a la derecha (en celular, debajo de la foto) */
+  children?: ReactNode;
+}
+
+const TAMANOS_FOTO = "(max-width: 768px) 100vw, 60vw";
+
+export default function ConejoModal({ fotos, onClose, id, children }: ConejoModalProps) {
+  const lista = fotos.filter(Boolean);
   const [index, setIndex] = useState(0);
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [showThumbnails, setShowThumbnails] = useState(true);
-  
-  const prev = () => setIndex((i) => (i === 0 ? fotos.length - 1 : i - 1));
-  const next = () => setIndex((i) => (i === fotos.length - 1 ? 0 : i + 1));
-  
-  const handleBackdropClick = (e: React.MouseEvent) => {
-    if (e.target === e.currentTarget) {
-      onClose();
-    }
-  };
+  const [cargadas, setCargadas] = useState<Record<number, boolean>>({});
+  const inicioToque = useRef<number | null>(null);
+  const miniaturas = useRef<HTMLDivElement>(null);
+  const total = lista.length;
 
-  const toggleFullscreen = () => {
-    setIsFullscreen(f => !f);
-  };
+  const prev = useCallback(() => setIndex(i => (i === 0 ? total - 1 : i - 1)), [total]);
+  const next = useCallback(() => setIndex(i => (i === total - 1 ? 0 : i + 1)), [total]);
 
-
-
-  // Keyboard navigation
+  // Teclado y bloqueo del scroll de la página mientras está abierto
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      switch (e.key) {
-        case 'Escape':
-          onClose();
-          break;
-        case 'ArrowLeft':
-          prev();
-          break;
-        case 'ArrowRight':
-          next();
-          break;
-        case 'f':
-        case 'F':
-          toggleFullscreen();
-          break;
-        case 't':
-        case 'T':
-          setShowThumbnails(t => !t);
-          break;
-      }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowLeft") prev();
+      else if (e.key === "ArrowRight") next();
     };
+    window.addEventListener("keydown", onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [onClose, prev, next]);
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
-  // Reset loading state when image changes
+  // Mantener visible la miniatura activa
   useEffect(() => {
-    setIsLoading(true);
+    miniaturas.current?.children[index]?.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   }, [index]);
 
-  // Preload next and previous images
-  useEffect(() => {
-    const preloadImages = () => {
-      const nextIndex = (index + 1) % fotos.length;
-      const prevIndex = index === 0 ? fotos.length - 1 : index - 1;
-      
-      // Preload next image
-      const nextImg = new window.Image();
-      nextImg.src = fotos[nextIndex];
-      
-      // Preload previous image
-      const prevImg = new window.Image();
-      prevImg.src = fotos[prevIndex];
-    };
+  // Deslizar con el dedo para cambiar de foto
+  const onTouchStart = (e: React.TouchEvent) => { inicioToque.current = e.touches[0].clientX; };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    if (inicioToque.current === null) return;
+    const dx = e.changedTouches[0].clientX - inicioToque.current;
+    inicioToque.current = null;
+    if (Math.abs(dx) > 40) (dx < 0 ? next : prev)();
+  };
 
-    preloadImages();
-  }, [index, fotos]);
-  
+  // Se montan la foto actual y sus vecinas para que al avanzar ya estén descargadas
+  const vecinas = total > 1 ? new Set([index, (index + 1) % total, (index - 1 + total) % total]) : new Set([index]);
+
   return (
     <div
-      style={{ fontFamily: "var(--font-inter)" }}
-      className={`fixed inset-0 z-[9999] flex items-center justify-center transition-all duration-300 ${
-        isFullscreen 
-          ? 'bg-black' 
-          : 'bg-black/80 backdrop-blur-sm'
-      }`}
-      onClick={handleBackdropClick}
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/85 backdrop-blur-sm sm:p-6"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Fotos de ${id}`}
     >
-      <div className={`relative transition-all duration-300 ${
-        isFullscreen 
-          ? 'w-full h-full max-w-none max-h-none' 
-          : 'max-w-6xl w-full mx-4 max-h-[90vh]'
-      }`}>
-        {/* Header */}
-        <div className={`absolute top-0 left-0 right-0 z-10 flex justify-between items-center p-4 transition-all duration-300 ${
-          isFullscreen ? 'bg-black/50' : 'bg-white rounded-t-xl shadow-lg'
-        }`}>
-          <div className="flex items-center gap-4">
-            <h3 className={`text-lg font-bold ${isFullscreen ? 'text-white' : 'text-gray-800'}`}>
-              {id} - Foto {index + 1} de {fotos.length}
-            </h3>
-          </div>
-          
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowThumbnails(!showThumbnails)}
-              className={`p-2 rounded-full transition-colors ${
-                isFullscreen 
-                  ? 'hover:bg-white/20 text-white' 
-                  : 'hover:bg-gray-100 text-gray-600'
-              }`}
-              aria-label="Mostrar u ocultar miniaturas"
-            >
-              <FaThLarge size={15} />
-            </button>
-            <button
-              onClick={toggleFullscreen}
-              className={`p-2 rounded-full transition-colors ${
-                isFullscreen 
-                  ? 'hover:bg-white/20 text-white' 
-                  : 'hover:bg-gray-100 text-gray-600'
-              }`}
-              aria-label={isFullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
-            >
-              {isFullscreen ? <FaCompress size={16} /> : <FaExpand size={16} />}
-            </button>
-            <button
-              className={`p-2 rounded-full transition-colors ${
-                isFullscreen 
-                  ? 'hover:bg-white/20 text-white' 
-                  : 'hover:bg-gray-100 text-gray-500 hover:text-red-500'
-              }`}
-              onClick={onClose}
-              aria-label="Cerrar"
-            >
-              <FaTimes size={18} />
-            </button>
-          </div>
-        </div>
-        
-        {/* Main Image Container */}
-        <div className={`relative transition-all duration-300 ${
-          isFullscreen 
-            ? 'w-full h-full pt-16 pb-20' 
-            : 'bg-white rounded-xl shadow-2xl mt-16 mb-20'
-        }`}>
-          <div className={`relative w-full transition-all duration-300 ${
-            isFullscreen ? 'h-full' : 'h-[70vh]'
-          }`}>
-            {isLoading && (
-              <div className="absolute inset-0 flex items-center justify-center bg-gray-100 rounded-lg">
-                <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-600"></div>
+      <div
+        className={`relative flex h-full w-full max-w-6xl flex-col overflow-hidden shadow-2xl sm:h-auto sm:max-h-[90vh] sm:rounded-[2rem] md:flex-row ${children ? "bg-white" : "justify-center bg-neutral-950"}`}
+        onClick={e => e.stopPropagation()}
+      >
+        {/* Cerrar */}
+        <button
+          type="button"
+          onClick={onClose}
+          className="absolute right-3 top-3 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/50 text-white backdrop-blur-sm transition-colors hover:bg-black/70"
+          aria-label="Cerrar"
+        >
+          <FaTimes />
+        </button>
+
+        {/* ── Fotos ── */}
+        <div className={`flex min-h-0 flex-col bg-neutral-950 ${children ? "md:w-[62%]" : "w-full"}`}>
+          <div
+            className="relative aspect-[4/5] w-full select-none sm:aspect-square md:aspect-auto md:min-h-[min(70vh,640px)] md:flex-1"
+            onTouchStart={onTouchStart}
+            onTouchEnd={onTouchEnd}
+          >
+            {lista.map((foto, i) =>
+              vecinas.has(i) ? (
+                <Image
+                  key={foto + i}
+                  src={foto}
+                  alt={`Foto ${i + 1} de ${id}`}
+                  fill
+                  sizes={TAMANOS_FOTO}
+                  quality={80}
+                  priority={i === 0}
+                  unoptimized={sinOptimizar(foto)}
+                  onLoad={() => setCargadas(c => ({ ...c, [i]: true }))}
+                  className={`object-contain transition-opacity duration-300 ${i === index ? "opacity-100" : "pointer-events-none opacity-0"}`}
+                />
+              ) : null,
+            )}
+            {!children && (
+              <span className="absolute left-3 top-3 z-10 max-w-[70%] truncate rounded-full bg-black/60 px-3 py-1.5 text-sm font-semibold text-white backdrop-blur-sm">
+                {id}
+              </span>
+            )}
+            {!cargadas[index] && (
+              // Mientras baja la foto grande, se ve la miniatura (muy liviana) desenfocada
+              <Image
+                src={lista[index]} alt="" fill sizes="64px" quality={60} aria-hidden
+                unoptimized={sinOptimizar(lista[index])}
+                className="scale-105 object-contain blur-md"
+              />
+            )}
+            {!cargadas[index] && (
+              <div className="absolute inset-0 flex items-center justify-center" aria-hidden>
+                <div className="h-10 w-10 animate-spin rounded-full border-4 border-white/20 border-t-white" />
               </div>
             )}
-            <Image
-              src={fotos[index]}
-              alt={`Foto ${index + 1} de ${id}`}
-              fill
-              className={`object-contain transition-opacity duration-300 ${
-                isLoading ? 'opacity-0' : 'opacity-100'
-              }`}
-              sizes={isFullscreen ? "100vw" : "(max-width: 768px) 100vw, 600px"}
-              priority
-              onLoad={() => setIsLoading(false)}
-              quality={75}
-              placeholder="blur"
-              blurDataURL="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAAIAAoDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAhEAACAQMDBQAAAAAAAAAAAAABAgMABAUGIWGRkqGx0f/EABUBAQEAAAAAAAAAAAAAAAAAAAMF/8QAGhEAAgIDAAAAAAAAAAAAAAAAAAECEgMRkf/aAAwDAQACEQMRAD8AltJagyeH0AthI5xdrLcNM91BF5pX2HaH9bcfaSXWGaRmknyJckliyjqTzSlT54b6bk+h0R//2Q=="
-              unoptimized
-            />
-          </div>
-          
-          {/* Navigation Buttons */}
-          {fotos.length > 1 && (
-            <>
-              <button 
-                onClick={prev} 
-                className={`absolute left-4 top-1/2 transform -translate-y-1/2 p-3 rounded-full transition-all duration-200 ${
-                  isFullscreen
-                    ? 'bg-black/50 hover:bg-black/70 text-white'
-                    : 'bg-white/90 hover:bg-white text-gray-700 hover:text-violet-600'
-                } shadow-lg hover:shadow-xl`}
-                aria-label="Foto anterior"
-              >
-                <FaChevronLeft size={20} />
-              </button>
-              <button 
-                onClick={next} 
-                className={`absolute right-4 top-1/2 transform -translate-y-1/2 p-3 rounded-full transition-all duration-200 ${
-                  isFullscreen
-                    ? 'bg-black/50 hover:bg-black/70 text-white'
-                    : 'bg-white/90 hover:bg-white text-gray-700 hover:text-violet-600'
-                } shadow-lg hover:shadow-xl`}
-                aria-label="Foto siguiente"
-              >
-                <FaChevronRight size={20} />
-              </button>
-            </>
-          )}
-        </div>
-        
-        {/* Thumbnail Navigation */}
-        {showThumbnails && fotos.length > 1 && (
-          <div className={`absolute bottom-0 left-0 right-0 z-10 p-4 transition-all duration-300 ${
-            isFullscreen 
-              ? 'bg-black/50' 
-              : 'bg-white rounded-b-xl shadow-lg'
-          }`}>
-            <div className="flex gap-3 justify-center overflow-x-auto pb-2">
-              {fotos.map((foto, i) => (
+
+            {total > 1 && (
+              <>
                 <button
-                  key={i}
-                  className={`relative flex-shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-all duration-200 ${
-                    i === index 
-                      ? 'border-violet-500 shadow-lg scale-105' 
-                      : 'border-gray-300 hover:border-violet-300 hover:scale-105'
-                  }`}
+                  type="button" onClick={prev} aria-label="Foto anterior"
+                  className="absolute left-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-lg transition-transform hover:scale-105"
+                >
+                  <FaChevronLeft />
+                </button>
+                <button
+                  type="button" onClick={next} aria-label="Foto siguiente"
+                  className="absolute right-3 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-lg transition-transform hover:scale-105"
+                >
+                  <FaChevronRight />
+                </button>
+                <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-xs font-semibold text-white backdrop-blur-sm">
+                  {index + 1} / {total}
+                </span>
+              </>
+            )}
+          </div>
+
+          {total > 1 && (
+            <div ref={miniaturas} className="flex shrink-0 gap-2 overflow-x-auto bg-neutral-900 p-3">
+              {lista.map((foto, i) => (
+                <button
+                  key={foto + i}
+                  type="button"
                   onClick={() => setIndex(i)}
                   aria-label={`Ver foto ${i + 1}`}
+                  className={`relative h-16 w-16 shrink-0 overflow-hidden rounded-xl transition-all ${
+                    i === index ? "ring-2 ring-violet-400 ring-offset-2 ring-offset-neutral-900" : "opacity-60 hover:opacity-100"
+                  }`}
                 >
-                  <Image
-                    src={foto}
-                    alt={`Miniatura ${i + 1}`}
-                    fill
-                    className="object-cover"
-                    sizes="64px"
-                    quality={50}
-                    loading="lazy"
-                    unoptimized
-                  />
+                  <Image src={foto} alt="" fill sizes="64px" quality={60} className="object-cover" unoptimized={sinOptimizar(foto)} />
                 </button>
               ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
-        {/* Keyboard Shortcuts Help */}
-        {!isFullscreen && (
-          <div className="absolute bottom-4 right-4 bg-black/75 text-white text-xs p-2 rounded-lg opacity-0 hover:opacity-100 transition-opacity duration-300">
-            <div>← → Navegar</div>
-            <div>F Pantalla completa</div>
-            <div>T Miniaturas</div>
-            <div>ESC Cerrar</div>
-          </div>
-        )}
+        {/* ── Información ── */}
+        {children && <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-7">{children}</div>}
       </div>
     </div>
   );
-} 
+}

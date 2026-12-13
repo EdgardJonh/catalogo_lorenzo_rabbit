@@ -19,6 +19,9 @@ export interface ConejoCatalogo {
 export const WHATSAPP_NUMERO = "56962702742";
 export const SITIO_WEB = "https://criaderolorenzo.cl/";
 
+/** Punto de entrega gratis: 40°33'38.8"S 73°12'03.8"W (Ruta U-40, camino a Maicolpué km 4) */
+export const MAPA_PUNTO_ENTREGA = "https://www.google.com/maps/search/?api=1&query=-40.560778,-73.201056";
+
 export const urlWhatsapp = (mensaje: string) =>
   `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensaje)}`;
 
@@ -74,3 +77,12 @@ export function fechaLarga(iso: string): string | null {
   if (mes < 0 || mes > 11) return null;
   return `${Number(m[3])} de ${MESES[mes]}`;
 }
+
+/**
+ * true si la imagen debe cargarse tal cual (sin optimizar).
+ * Next.js solo optimiza (redimensiona y pasa a WebP/AVIF) las fotos locales y las del
+ * Storage de Supabase (ver images.remotePatterns en next.config.ts); las demás se cargan
+ * sin optimizar para no romper la página.
+ */
+export const sinOptimizar = (src: string) =>
+  !(src.startsWith("/") || /^https:\/\/[^/]+\.supabase\.co\/storage\/v1\/object\/public\//.test(src));

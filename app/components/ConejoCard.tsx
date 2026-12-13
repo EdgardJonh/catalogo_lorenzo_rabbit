@@ -5,7 +5,7 @@ import { FaCamera, FaWhatsapp, FaTimes } from "react-icons/fa";
 import ConejoModal from "./ConejoModal";
 import type { Camada, Progenitor } from "../../lib/supabase";
 import {
-  type ConejoCatalogo, descuentoDe, estaDisponible, formatoCLP, precioFinal, textoEdad, urlWhatsapp,
+  type ConejoCatalogo, descuentoDe, estaDisponible, formatoCLP, precioFinal, sinOptimizar, textoEdad, urlWhatsapp,
 } from "./catalogo";
 
 const nombreProgenitor = (p: Progenitor) => (p.nombre ? `${p.nombre} (${p.id})` : p.id);
@@ -29,7 +29,7 @@ function Progenitor({ progenitor, rol, onClick }: { progenitor: Progenitor | nul
       aria-label={`Ver fotos de ${rol.toLowerCase()} ${nombreProgenitor(progenitor)}`}
     >
       <span className={`relative h-9 w-9 shrink-0 overflow-hidden rounded-full ring-2 ${anillo}`}>
-        <Image src={progenitor.fotoPrincipal} alt="" fill className="object-cover" sizes="36px" loading="lazy" unoptimized />
+        <Image src={progenitor.fotoPrincipal} alt="" fill className="object-cover" sizes="36px" loading="lazy" unoptimized={sinOptimizar(progenitor.fotoPrincipal)} />
       </span>
       <span className="min-w-0">
         <span className="block text-[11px] leading-none text-gray-500">{rol} {simbolo}</span>
@@ -106,8 +106,9 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
           fill
           className={`object-cover transition-transform duration-500 group-hover/card:scale-105 ${disponible ? "" : "grayscale-[60%]"}`}
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
+          quality={70}
           loading="lazy"
-          unoptimized
+          unoptimized={sinOptimizar(conejo.fotoPrincipal)}
         />
         <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-bold shadow-sm ${disponible ? "bg-emerald-500 text-white" : "bg-gray-800/80 text-white"}`}>
           {disponible ? "Disponible" : "No disponible"}
@@ -181,7 +182,16 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
         </button>
       </div>
 
-      {galeriaAbierta && <ConejoModal fotos={fotos} onClose={() => setGaleriaAbierta(false)} id={titulo} />}
+      {galeriaAbierta && (
+        <ConejoModal fotos={fotos} onClose={() => setGaleriaAbierta(false)} id={titulo}>
+          <DetalleConejo
+            conejo={conejo} titulo={titulo} camada={camada} edad={edad} precio={precio} descuento={descuento}
+            disponible={disponible} esMacho={esMacho}
+            onReservar={() => { setGaleriaAbierta(false); setReservaAbierta(true); }}
+            onProgenitor={p => { setGaleriaAbierta(false); setProgenitorAbierto(p); }}
+          />
+        </ConejoModal>
+      )}
       {progenitorAbierto && (
         <ConejoModal
           fotos={[progenitorAbierto.fotoPrincipal, ...progenitorAbierto.fotosAdicionales]}
@@ -217,7 +227,7 @@ function ConfirmarReserva({ conejo, titulo, precio, onCancelar, onConfirmar }: {
         </button>
         <div className="flex items-center gap-4 border-b p-5">
           <span className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl">
-            <Image src={conejo.fotoPrincipal} alt="" fill className="object-cover" sizes="80px" unoptimized />
+            <Image src={conejo.fotoPrincipal} alt="" fill className="object-cover" sizes="80px" unoptimized={sinOptimizar(conejo.fotoPrincipal)} />
           </span>
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-violet-600">Vas a reservar a</p>
@@ -240,6 +250,62 @@ function ConfirmarReserva({ conejo, titulo, precio, onCancelar, onConfirmar }: {
             <FaWhatsapp className="text-lg" /> Ir a WhatsApp
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+/** Panel de información dentro del visor de fotos. */
+function DetalleConejo({ conejo, titulo, camada, edad, precio, descuento, disponible, esMacho, onReservar, onProgenitor }: {
+  conejo: ConejoCatalogo; titulo: string; camada?: Camada; edad: string | null; precio: number; descuento: number;
+  disponible: boolean; esMacho: boolean; onReservar: () => void; onProgenitor: (p: Progenitor) => void;
+}) {
+  return (
+    <div className="flex h-full flex-col gap-5">
+      <div className="pr-10 md:pr-12">
+        <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-bold ${disponible ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-600"}`}>
+          {disponible ? "Disponible" : "No disponible"}
+        </span>
+        <h2 className="mt-2 text-3xl font-extrabold text-gray-900">{titulo}</h2>
+        {conejo.nombre && <p className="text-sm text-gray-500">Código {conejo.id}</p>}
+      </div>
+
+      <div className="grid grid-cols-3 gap-2">
+        <Dato etiqueta="Raza" valor={conejo.raza} />
+        <Dato etiqueta="Sexo" valor={`${esMacho ? "♂" : "♀"} ${conejo.sexo}`} />
+        <Dato etiqueta="Edad" valor={edad ?? "—"} />
+      </div>
+      <p className="-mt-2 text-sm text-gray-500">Nació el {conejo.fechaNacimiento}</p>
+
+      {camada && (
+        <div className="rounded-2xl border border-violet-100 bg-violet-50/50 p-3">
+          <p className="pb-2 text-xs font-semibold uppercase tracking-wide text-violet-600">Sus padres · toca para ver sus fotos</p>
+          <div className="flex gap-2">
+            <Progenitor progenitor={camada.padre} rol="Padre" onClick={onProgenitor} />
+            <Progenitor progenitor={camada.madre} rol="Madre" onClick={onProgenitor} />
+          </div>
+        </div>
+      )}
+
+      <div className="mt-auto space-y-3 border-t pt-4">
+        <div className="flex items-end justify-between gap-2">
+          <div>
+            {descuento > 0 && <p className="text-sm text-gray-400 line-through">{formatoCLP(conejo.precio)}</p>}
+            <p className="text-3xl font-extrabold text-gray-900">{formatoCLP(precio)}</p>
+          </div>
+          {descuento > 0 && <span className="rounded-full bg-rose-100 px-3 py-1 text-sm font-bold text-rose-600">-{descuento}%</span>}
+        </div>
+        {disponible && <p className="text-sm text-gray-500">Reserva con el 50 %: <b className="text-violet-700">{formatoCLP(Math.round(precio / 2))}</b></p>}
+        <button
+          type="button"
+          onClick={onReservar}
+          disabled={!disponible}
+          className={`flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-base font-bold transition-all ${
+            disponible ? "bg-violet-600 text-white shadow-md shadow-violet-600/25 hover:bg-violet-700 active:scale-[0.98]" : "cursor-not-allowed bg-gray-100 text-gray-400"
+          }`}
+        >
+          {disponible ? <><FaWhatsapp className="text-lg" /> Reservar por WhatsApp</> : "No disponible"}
+        </button>
       </div>
     </div>
   );

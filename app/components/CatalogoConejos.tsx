@@ -1,13 +1,13 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { FaWhatsapp, FaMapMarkerAlt, FaGlobe, FaSyringe, FaHandHoldingHeart, FaTruck } from "react-icons/fa";
+import { FaWhatsapp, FaMapMarkerAlt, FaGlobe, FaSyringe, FaHandHoldingHeart, FaTruck, FaMapSigns } from "react-icons/fa";
 import { luckiestGuy } from "../fonts";
 import ConejoCard from "./ConejoCard";
 import CatalogoMenu, { type SeccionCatalogo } from "./CatalogoMenu";
 import BienvenidaModal from "./BienvenidaModal";
 import type { Camada } from "../../lib/supabase";
-import { type ConejoCatalogo, SITIO_WEB, estaDisponible, fechaLarga, parseFecha, urlWhatsapp } from "./catalogo";
+import { type ConejoCatalogo, MAPA_PUNTO_ENTREGA, SITIO_WEB, estaDisponible, fechaLarga, parseFecha, urlWhatsapp } from "./catalogo";
 
 interface CatalogoConejosProps {
   conejos: ConejoCatalogo[];
@@ -160,11 +160,10 @@ export default function CatalogoConejos({ conejos, camadas = {}, fechaProximaCam
         </section>
 
         {/* ── Beneficios ── */}
-        <section className="mt-6 grid gap-3 sm:grid-cols-3">
+        <section className="mt-6 grid gap-3 sm:grid-cols-2">
           {[
             { icono: <FaSyringe />, titulo: "Desparasitados y vitaminizados", texto: "Todos se entregan sanos y listos para su nuevo hogar.", clase: "bg-emerald-100 text-emerald-600" },
             { icono: <FaHandHoldingHeart />, titulo: "Reserva con el 50 %", texto: "El resto lo pagas el día de la entrega.", clase: "bg-violet-100 text-violet-600" },
-            { icono: <FaTruck />, titulo: "Entrega en Osorno", texto: "Punto de entrega gratis o despacho a domicilio.", clase: "bg-orange-100 text-orange-600" },
           ].map(b => (
             <div key={b.titulo} className="flex items-start gap-3 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5">
               <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-lg ${b.clase}`}>{b.icono}</span>
@@ -174,6 +173,36 @@ export default function CatalogoConejos({ conejos, camadas = {}, fechaProximaCam
               </div>
             </div>
           ))}
+        </section>
+
+        {/* ── Entrega ── */}
+        <section className="mt-8">
+          <h2 className="mb-3 flex items-center gap-2 text-lg font-bold text-gray-900">
+            <FaTruck className="text-orange-500" /> Opciones de entrega
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              { titulo: "Entrega gratis", precio: "Gratis", detalle: "En Ruta U-40, camino a Maicolpué km 4.", clase: "bg-emerald-100 text-emerald-700" },
+              { titulo: "Domicilio en Osorno", precio: "$10.000", detalle: "Te lo llevamos a tu casa dentro de Osorno.", clase: "bg-orange-100 text-orange-700" },
+              { titulo: "Fuera de Osorno", precio: "$1.000 por km", detalle: "Despacho a domicilio, se coordina por WhatsApp.", clase: "bg-amber-100 text-amber-800" },
+            ].map(e => (
+              <div key={e.titulo} className="flex flex-col gap-2 rounded-3xl bg-white p-4 shadow-sm ring-1 ring-black/5">
+                <p className="font-semibold text-gray-900">{e.titulo}</p>
+                <span className={`w-fit rounded-full px-3 py-1 text-lg font-extrabold ${e.clase}`}>{e.precio}</span>
+                <p className="text-sm text-gray-500">{e.detalle}</p>
+              </div>
+            ))}
+            <a
+              href={MAPA_PUNTO_ENTREGA} target="_blank" rel="noopener noreferrer"
+              className="group flex flex-col gap-2 rounded-3xl bg-sky-600 p-4 text-white shadow-md shadow-sky-600/25 transition-transform hover:-translate-y-0.5 hover:bg-sky-700"
+            >
+              <p className="flex items-center gap-2 font-semibold"><FaMapMarkerAlt /> Punto de entrega gratis</p>
+              <p className="text-sm text-sky-100">Referencia: por donde están las canchas de baby fútbol Espacio al Mar.</p>
+              <span className="mt-auto inline-flex w-fit items-center gap-2 rounded-full bg-white px-3 py-1.5 text-sm font-bold text-sky-700">
+                <FaMapSigns /> Abrir en Google Maps
+              </span>
+            </a>
+          </div>
         </section>
 
         {/* ── Catálogo ── */}
@@ -240,7 +269,11 @@ export default function CatalogoConejos({ conejos, camadas = {}, fechaProximaCam
           <div className="space-y-3 text-sm">
             <p className="font-semibold uppercase tracking-wide text-white">Dónde estamos</p>
             <p className="flex items-start gap-2"><FaMapMarkerAlt className="mt-0.5 shrink-0 text-orange-300" /> Osorno, Región de Los Lagos, Chile 🗻</p>
-            <p className="text-violet-300">Punto de entrega: Ruta U-40 km 4, ruta al mar.</p>
+            <p className="text-violet-300">Punto de entrega gratis: Ruta U-40, camino a Maicolpué km 4.</p>
+            <p className="text-violet-300">Referencia: por donde están las canchas de baby fútbol Espacio al Mar.</p>
+            <a href={MAPA_PUNTO_ENTREGA} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold text-sky-300 hover:text-white">
+              <FaMapSigns /> Ver en Google Maps
+            </a>
           </div>
           <div className="space-y-3 text-sm">
             <p className="font-semibold uppercase tracking-wide text-white">Contacto</p>
