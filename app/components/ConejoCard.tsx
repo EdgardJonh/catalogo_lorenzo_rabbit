@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
-import Image from "next/image";
+import Foto from "./Foto";
 import { FaCamera, FaWhatsapp, FaTimes } from "react-icons/fa";
 import ConejoModal from "./ConejoModal";
 import type { Camada, Progenitor } from "../../lib/supabase";
 import {
-  type ConejoCatalogo, descuentoDe, estaDisponible, formatoCLP, precioFinal, sinOptimizar, textoEdad, urlWhatsapp,
+  type ConejoCatalogo, descuentoDe, estaDisponible, formatoCLP, precioFinal, textoEdad, urlWhatsapp,
 } from "./catalogo";
 
 const nombreProgenitor = (p: Progenitor) => (p.nombre ? `${p.nombre} (${p.id})` : p.id);
@@ -29,7 +29,7 @@ function Progenitor({ progenitor, rol, onClick }: { progenitor: Progenitor | nul
       aria-label={`Ver fotos de ${rol.toLowerCase()} ${nombreProgenitor(progenitor)}`}
     >
       <span className={`relative h-9 w-9 shrink-0 overflow-hidden rounded-full ring-2 ${anillo}`}>
-        <Image src={progenitor.fotoPrincipal} alt="" fill className="object-cover" sizes="36px" loading="lazy" unoptimized={sinOptimizar(progenitor.fotoPrincipal)} />
+        <Foto src={progenitor.fotoPrincipal} alt="" fill className="object-cover" sizes="36px" loading="lazy" />
       </span>
       <span className="min-w-0">
         <span className="block text-[11px] leading-none text-gray-500">{rol} {simbolo}</span>
@@ -100,7 +100,7 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
         className="relative block aspect-[4/5] w-full overflow-hidden bg-gray-100"
         aria-label={`Ver fotos de ${titulo}`}
       >
-        <Image
+        <Foto
           src={conejo.fotoPrincipal}
           alt={`${titulo}, ${conejo.raza}`}
           fill
@@ -108,7 +108,6 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
           quality={70}
           loading="lazy"
-          unoptimized={sinOptimizar(conejo.fotoPrincipal)}
         />
         <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-bold shadow-sm ${disponible ? "bg-emerald-500 text-white" : "bg-gray-800/80 text-white"}`}>
           {disponible ? "Disponible" : "No disponible"}
@@ -227,7 +226,7 @@ function ConfirmarReserva({ conejo, titulo, precio, onCancelar, onConfirmar }: {
         </button>
         <div className="flex items-center gap-4 border-b p-5">
           <span className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl">
-            <Image src={conejo.fotoPrincipal} alt="" fill className="object-cover" sizes="80px" unoptimized={sinOptimizar(conejo.fotoPrincipal)} />
+            <Foto src={conejo.fotoPrincipal} alt="" fill className="object-cover" sizes="80px" />
           </span>
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-violet-600">Vas a reservar a</p>

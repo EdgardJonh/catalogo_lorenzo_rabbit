@@ -1,8 +1,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import Image from "next/image";
+import Foto from "./Foto";
 import { FaTimes, FaChevronLeft, FaChevronRight } from "react-icons/fa";
-import { sinOptimizar } from "./catalogo";
 
 interface ConejoModalProps {
   fotos: string[];
@@ -90,7 +89,7 @@ export default function ConejoModal({ fotos, onClose, id, children }: ConejoModa
           >
             {lista.map((foto, i) =>
               vecinas.has(i) ? (
-                <Image
+                <Foto
                   key={foto + i}
                   src={foto}
                   alt={`Foto ${i + 1} de ${id}`}
@@ -98,7 +97,6 @@ export default function ConejoModal({ fotos, onClose, id, children }: ConejoModa
                   sizes={TAMANOS_FOTO}
                   quality={80}
                   priority={i === 0}
-                  unoptimized={sinOptimizar(foto)}
                   onLoad={() => setCargadas(c => ({ ...c, [i]: true }))}
                   className={`object-contain transition-opacity duration-300 ${i === index ? "opacity-100" : "pointer-events-none opacity-0"}`}
                 />
@@ -111,9 +109,8 @@ export default function ConejoModal({ fotos, onClose, id, children }: ConejoModa
             )}
             {!cargadas[index] && (
               // Mientras baja la foto grande, se ve la miniatura (muy liviana) desenfocada
-              <Image
+              <Foto
                 src={lista[index]} alt="" fill sizes="64px" quality={60} aria-hidden
-                unoptimized={sinOptimizar(lista[index])}
                 className="scale-105 object-contain blur-md"
               />
             )}
@@ -156,7 +153,7 @@ export default function ConejoModal({ fotos, onClose, id, children }: ConejoModa
                     i === index ? "ring-2 ring-violet-400 ring-offset-2 ring-offset-neutral-900" : "opacity-60 hover:opacity-100"
                   }`}
                 >
-                  <Image src={foto} alt="" fill sizes="64px" quality={60} className="object-cover" unoptimized={sinOptimizar(foto)} />
+                  <Foto src={foto} alt="" fill sizes="64px" quality={60} className="object-cover" />
                 </button>
               ))}
             </div>

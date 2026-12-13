@@ -1,13 +1,13 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import { FaWhatsapp, FaMapMarkerAlt, FaGlobe, FaSyringe, FaHandHoldingHeart, FaTruck, FaMapSigns } from "react-icons/fa";
+import { FaSlidersH, FaWhatsapp, FaMapMarkerAlt, FaGlobe, FaSyringe, FaHandHoldingHeart, FaTruck, FaMapSigns } from "react-icons/fa";
 import { luckiestGuy } from "../fonts";
 import ConejoCard from "./ConejoCard";
-import CatalogoMenu, { type SeccionCatalogo } from "./CatalogoMenu";
+import CatalogoMenu, { FILTROS_INICIALES, contarFiltros, type Filtros, type SeccionCatalogo } from "./CatalogoMenu";
 import BienvenidaModal from "./BienvenidaModal";
 import type { Camada } from "../../lib/supabase";
-import { type ConejoCatalogo, MAPA_PUNTO_ENTREGA, SITIO_WEB, estaDisponible, fechaLarga, parseFecha, urlWhatsapp } from "./catalogo";
+import { type ConejoCatalogo, MAPA_PUNTO_ENTREGA, SITIO_WEB, estaDisponible, precioFinal, fechaLarga, parseFecha, urlWhatsapp } from "./catalogo";
 
 interface CatalogoConejosProps {
   conejos: ConejoCatalogo[];
@@ -30,9 +30,9 @@ const GRUPOS: { id: Exclude<SeccionCatalogo, "todos">; titulo: string; descripci
 ];
 
 export default function CatalogoConejos({ conejos, camadas = {}, fechaProximaCamada }: CatalogoConejosProps) {
-  const [seccion, setSeccion] = useState<SeccionCatalogo>("todos");
-  const [raza, setRaza] = useState("");
-  const [sexo, setSexo] = useState("");
+  const [filtros, setFiltros] = useState<Filtros>(FILTROS_INICIALES);
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
+  const cerrarFiltros = useCallback(() => setFiltrosAbiertos(false), []);
   const [enLinea, setEnLinea] = useState(true);
   const [mostrarBienvenida, setMostrarBienvenida] = useState<boolean | undefined>(undefined);
 
@@ -64,8 +64,17 @@ export default function CatalogoConejos({ conejos, camadas = {}, fechaProximaCam
   }, [conejos]);
 
   const razas = useMemo(() => [...new Set(conejos.map(c => c.raza).filter(Boolean))].sort(), [conejos]);
+  const rangoPrecio = useMemo<[number, number]>(() => {
+    const precios = conejos.map(precioFinal).filter(p => p > 0);
+    return precios.length ? [Math.min(...precios), Math.max(...precios)] : [0, 0];
+  }, [conejos]);
   const filtrar = (lista: ConejoCatalogo[]) =>
-    ordenar(lista.filter(c => (!raza || c.raza === raza) && (!sexo || c.sexo === sexo)));
+    ordenar(lista.filter(c =>
+      (filtros.razas.length === 0 || filtros.razas.includes(c.raza)) &&
+      (filtros.sexos.length === 0 || filtros.sexos.includes(c.sexo)) &&
+      (!filtros.soloDisponibles || estaDisponible(c)) &&
+      (!filtros.precio || (precioFinal(c) >= filtros.precio[0] && precioFinal(c) <= filtros.precio[1]))
+    ));
 
   const contadores: Record<SeccionCatalogo, number> = {
     todos: conejos.length,
@@ -75,9 +84,10 @@ export default function CatalogoConejos({ conejos, camadas = {}, fechaProximaCam
   };
 
   const visibles = GRUPOS
-    .filter(g => seccion === "todos" || seccion === g.id)
+    .filter(g => filtros.seccion === "todos" || filtros.seccion === g.id)
     .map(g => ({ ...g, lista: filtrar(grupos[g.id]) }))
     .filter(g => g.lista.length > 0);
+  const totalVisibles = visibles.reduce((n, g) => n + g.lista.length, 0);
 
   const disponibles = conejos.filter(c => estaDisponible(c) && !c.reproductor).length;
 
@@ -222,39 +232,52 @@ export default function CatalogoConejos({ conejos, camadas = {}, fechaProximaCam
               texto={proximaCamada ? `Por ahora no hay conejitos publicados. Nuestra próxima camada llega el ${proximaCamada}.` : "Por el momento no tenemos conejitos disponibles, ¡regresa pronto!"}
             />
           ) : (
-            <>
-              <div className="sticky top-16 z-30 -mx-4 bg-[#f7f4fc]/90 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6">
-                <CatalogoMenu
-                  seccionActiva={seccion} onSeccionChange={setSeccion} contadores={contadores}
-                  razas={razas} raza={raza} onRazaChange={setRaza} sexo={sexo} onSexoChange={setSexo}
-                />
-              </div>
+            <div className="grid items-start gap-6 lg:grid-cols-[17rem_1fr]">
+              <CatalogoMenu
+                filtros={filtros} onChange={setFiltros} contadores={contadores}
+                razas={razas} rangoPrecio={rangoPrecio} resultados={totalVisibles}
+                abierto={filtrosAbiertos} onCerrar={cerrarFiltros}
+              />
 
-              {visibles.length === 0 ? (
-                <EstadoVacio
-                  emoji="🔍" titulo="Sin resultados"
-                  texto="No hay conejitos con esos filtros."
-                  accion={{ texto: "Quitar filtros", onClick: () => { setRaza(""); setSexo(""); setSeccion("todos"); } }}
-                />
-              ) : (
-                <div className="mt-4 space-y-12">
-                  {visibles.map(g => (
-                    <div key={g.id}>
-                      <div className="mb-4 flex items-baseline gap-3">
-                        <h3 className="text-xl font-bold text-gray-900 sm:text-2xl">{g.titulo}</h3>
-                        <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-sm font-semibold text-violet-700">{g.lista.length}</span>
-                        <p className="hidden text-sm text-gray-500 sm:block">{g.descripcion}</p>
-                      </div>
-                      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                        {g.lista.map(c => (
-                          <ConejoCard key={c.id} conejo={c} camada={c.idCruza ? camadas[c.idCruza] : undefined} />
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+              <div className="min-w-0">
+                {/* Botón de filtros en celular */}
+                <div className="sticky top-16 z-30 -mx-4 mb-2 flex items-center gap-3 bg-[#f7f4fc]/90 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:px-6 lg:hidden">
+                  <button
+                    type="button" onClick={() => setFiltrosAbiertos(true)}
+                    className="inline-flex items-center gap-2 rounded-full bg-white px-4 py-2.5 text-sm font-semibold text-gray-800 shadow-sm ring-1 ring-black/5"
+                  >
+                    <FaSlidersH className="text-violet-600" /> Filtros
+                    {contarFiltros(filtros) > 0 && <span className="rounded-full bg-violet-600 px-2 py-0.5 text-xs text-white">{contarFiltros(filtros)}</span>}
+                  </button>
+                  <p className="text-sm text-gray-500">{totalVisibles} {totalVisibles === 1 ? "conejito" : "conejitos"}</p>
                 </div>
-              )}
-            </>
+
+                {visibles.length === 0 ? (
+                  <EstadoVacio
+                    emoji="🔍" titulo="Sin resultados"
+                    texto="No hay conejitos con esos filtros."
+                    accion={{ texto: "Quitar filtros", onClick: () => setFiltros(FILTROS_INICIALES) }}
+                  />
+                ) : (
+                  <div className="space-y-10">
+                    {visibles.map(g => (
+                      <div key={g.id}>
+                        <div className="mb-4 flex items-baseline gap-3">
+                          <h3 className="text-xl font-bold text-gray-900 sm:text-2xl">{g.titulo}</h3>
+                          <span className="rounded-full bg-violet-100 px-2.5 py-0.5 text-sm font-semibold text-violet-700">{g.lista.length}</span>
+                          <p className="hidden text-sm text-gray-500 sm:block">{g.descripcion}</p>
+                        </div>
+                        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
+                          {g.lista.map(c => (
+                            <ConejoCard key={c.id} conejo={c} camada={c.idCruza ? camadas[c.idCruza] : undefined} />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           )}
         </section>
       </main>
