@@ -10,9 +10,11 @@ interface BienvenidaModalProps {
   /** Si se pasa, el padre controla la apertura manualmente (botón "¿Cómo reservar?"). */
   open?: boolean;
   onClose?: () => void;
+  /** Fecha en que habrá conejitos disponibles, ya formateada ("Sábado 16 de enero") */
+  disponiblesPara?: string | null;
 }
 
-export default function BienvenidaModal({ open, onClose }: BienvenidaModalProps) {
+export default function BienvenidaModal({ open, onClose, disponiblesPara }: BienvenidaModalProps) {
   const [visible, setVisible] = useState(false);
 
   // Auto-apertura solo la primera vez en esta sesión del navegador (misma pestaña hasta cerrarla)
@@ -79,6 +81,18 @@ export default function BienvenidaModal({ open, onClose }: BienvenidaModalProps)
               Catálogo de Conejitos
             </p>
           </div>
+
+          {/* Próxima entrega */}
+          {disponiblesPara && (
+            <div className="flex items-center gap-4 rounded-xl bg-gradient-to-r from-yellow-300 to-amber-400 p-4 text-violet-950 shadow-lg">
+              <span className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-white/70 text-2xl">🐰</span>
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wide text-violet-800">Conejitos disponibles para:</p>
+                <p className="text-xl font-extrabold leading-tight">{disponiblesPara}</p>
+                <p className="mt-0.5 text-xs font-medium text-violet-900/80">¡Reserva el tuyo desde ya!</p>
+              </div>
+            </div>
+          )}
 
           {/* Bajada */}
           <p className="text-gray-300 text-sm text-center">

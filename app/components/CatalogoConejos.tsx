@@ -7,7 +7,7 @@ import ConejoCard from "./ConejoCard";
 import CatalogoMenu, { FILTROS_INICIALES, contarFiltros, type Filtros, type SeccionCatalogo } from "./CatalogoMenu";
 import BienvenidaModal from "./BienvenidaModal";
 import type { Camada } from "../../lib/supabase";
-import { type ConejoCatalogo, MAPA_PUNTO_ENTREGA, SITIO_WEB, estaDisponible, precioFinal, fechaLarga, parseFecha, urlWhatsapp } from "./catalogo";
+import { type ConejoCatalogo, MAPA_PUNTO_ENTREGA, SITIO_WEB, estaDisponible, precioFinal, fechaConDia, parseFecha, urlWhatsapp } from "./catalogo";
 
 interface CatalogoConejosProps {
   conejos: ConejoCatalogo[];
@@ -91,14 +91,14 @@ export default function CatalogoConejos({ conejos, camadas = {}, fechaProximaCam
 
   const disponibles = conejos.filter(c => estaDisponible(c) && !c.reproductor).length;
 
-  // La fecha de la próxima camada solo se muestra si aún no pasa
+  // La fecha de la próxima entrega solo se muestra si aún no pasa
   const hoy = new Date();
   const hoyISO = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${String(hoy.getDate()).padStart(2, "0")}`;
-  const proximaCamada = fechaProximaCamada && fechaProximaCamada >= hoyISO ? fechaLarga(fechaProximaCamada) : null;
+  const proximaCamada = fechaProximaCamada && fechaProximaCamada >= hoyISO ? fechaConDia(fechaProximaCamada) : null;
 
   return (
     <div className="min-h-screen bg-[#f7f4fc] text-gray-900">
-      <BienvenidaModal open={mostrarBienvenida} onClose={() => setMostrarBienvenida(false)} />
+      <BienvenidaModal open={mostrarBienvenida} onClose={() => setMostrarBienvenida(false)} disponiblesPara={proximaCamada} />
 
       {/* ── Encabezado ── */}
       <header className="sticky top-0 z-40 border-b border-violet-100/80 bg-white/85 backdrop-blur-md">
@@ -142,6 +142,15 @@ export default function CatalogoConejos({ conejos, camadas = {}, fechaProximaCam
               <p className="mt-4 max-w-md text-base text-violet-100 sm:text-lg">
                 Conejitos Mini Lop, Holland Lop y Fuzzy Lop criados con cariño. Elige el tuyo y resérvalo por WhatsApp.
               </p>
+              {proximaCamada && (
+                <div className="mt-6 inline-flex items-center gap-4 rounded-2xl bg-white py-3 pl-3 pr-6 text-violet-950 shadow-xl ring-4 ring-yellow-300/60">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-yellow-300 text-2xl">🐰</span>
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wide text-violet-600">Conejitos disponibles para:</p>
+                    <p className="text-xl font-extrabold leading-tight sm:text-2xl">{proximaCamada}</p>
+                  </div>
+                </div>
+              )}
               <div className="mt-6 flex flex-wrap gap-3">
                 <a href="#catalogo" className="rounded-full bg-yellow-300 px-6 py-3 font-bold text-violet-950 shadow-lg transition-transform hover:-translate-y-0.5">
                   Ver conejitos
@@ -154,11 +163,6 @@ export default function CatalogoConejos({ conejos, camadas = {}, fechaProximaCam
                 {disponibles > 0 && (
                   <span className="rounded-2xl bg-white/15 px-4 py-2 backdrop-blur-sm">
                     <b className="text-lg">{disponibles}</b> {disponibles === 1 ? "conejito disponible" : "conejitos disponibles"}
-                  </span>
-                )}
-                {proximaCamada && (
-                  <span className="rounded-2xl bg-white/15 px-4 py-2 backdrop-blur-sm">
-                    🍼 Próxima camada: <b>{proximaCamada}</b>
                   </span>
                 )}
               </div>
@@ -229,7 +233,7 @@ export default function CatalogoConejos({ conejos, camadas = {}, fechaProximaCam
           ) : conejos.length === 0 ? (
             <EstadoVacio
               emoji="🐰" titulo="¡Gracias por visitarnos!"
-              texto={proximaCamada ? `Por ahora no hay conejitos publicados. Nuestra próxima camada llega el ${proximaCamada}.` : "Por el momento no tenemos conejitos disponibles, ¡regresa pronto!"}
+              texto={proximaCamada ? `Por ahora no hay conejitos publicados. Tendremos conejitos disponibles para el ${proximaCamada.toLowerCase()}.` : "Por el momento no tenemos conejitos disponibles, ¡regresa pronto!"}
             />
           ) : (
             <div className="grid items-start gap-6 lg:grid-cols-[17rem_1fr]">

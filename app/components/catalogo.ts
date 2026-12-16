@@ -67,6 +67,17 @@ export function textoEdad(fecha: string): string | null {
   return resto ? `${a} y ${resto} ${resto === 1 ? "mes" : "meses"}` : a;
 }
 
+const DIAS_SEMANA = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"];
+
+/** "2027-01-16" → "Sábado 16 de enero" */
+export function fechaConDia(iso: string): string | null {
+  const larga = fechaLarga(iso);
+  if (!larga) return null;
+  const [y, m, d] = iso.split("-").map(Number);
+  const dia = DIAS_SEMANA[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} ${larga}`;
+}
+
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 
 /** "2026-12-15" → "15 de diciembre" (sin depender de la zona horaria). */
