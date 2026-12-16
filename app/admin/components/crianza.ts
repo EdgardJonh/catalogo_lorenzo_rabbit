@@ -5,7 +5,7 @@
 import type { Conejo, Cruza, Gestacion, Parto } from "@/lib/supabase";
 
 /** "DD-MM-YYYY" o "YYYY-MM-DD" → "YYYY-MM-DD" */
-const convertDMYToYMD = (fecha: string): string => {
+export const convertDMYToYMD = (fecha: string): string => {
   if (!fecha) return "";
   if (/^\d{4}-\d{2}-\d{2}/.test(fecha)) return fecha.slice(0, 10);
   const p = fecha.split("-");
