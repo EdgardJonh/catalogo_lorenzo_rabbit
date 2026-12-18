@@ -20,6 +20,7 @@ import AdminAuth from "./components/AdminAuth";
 import AdminConfiguracion from "./components/AdminConfiguracion";
 import AdminDashboard from "./components/AdminDashboard";
 import AdminCicloMadres from "./components/AdminCicloMadres";
+import AdminLandingPage from "./components/AdminLandingPage";
 import { CampanaAlertas, useAlertas } from "./components/Alertas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,13 +28,13 @@ import { cn } from "@/lib/utils";
 import {
   Rabbit, LogOut, Plus, Moon, Sun, Loader2, AlertTriangle,
   Search, GitBranch, Baby, HeartPulse,
-  LayoutDashboard, ChevronRight, Menu, X, Settings, CalendarHeart,
+  LayoutDashboard, ChevronRight, Menu, X, Settings, CalendarHeart, Globe,
 } from "lucide-react";
 import { toast } from "sonner";
 
 export const dynamic = "force-dynamic";
 
-type TabId = "dashboard" | "ciclos" | "conejos" | "cruzas" | "gestaciones" | "partos" | "configuracion";
+type TabId = "dashboard" | "ciclos" | "conejos" | "cruzas" | "gestaciones" | "partos" | "web" | "configuracion";
 
 const NAV: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "dashboard",    label: "Dashboard",   icon: <LayoutDashboard className="h-5 w-5" /> },
@@ -42,6 +43,7 @@ const NAV: { id: TabId; label: string; icon: React.ReactNode }[] = [
   { id: "cruzas",       label: "Cruzas",       icon: <GitBranch       className="h-5 w-5" /> },
   { id: "gestaciones",  label: "Gestaciones",  icon: <Baby            className="h-5 w-5" /> },
   { id: "partos",       label: "Partos",       icon: <HeartPulse      className="h-5 w-5" /> },
+  { id: "web",          label: "Página web",   icon: <Globe           className="h-5 w-5" /> },
   { id: "configuracion", label: "Configuración", icon: <Settings       className="h-5 w-5" /> },
 ];
 
@@ -395,7 +397,7 @@ export default function AdminPage() {
             )}
 
             {/* Botón nuevo (solo en secciones, no en dashboard, no en formularios) */}
-            {!showingForm && activeTab !== "dashboard" && activeTab !== "ciclos" && activeTab !== "configuracion" && (
+            {!showingForm && activeTab !== "dashboard" && activeTab !== "ciclos" && activeTab !== "web" && activeTab !== "configuracion" && (
               <>
                 <div className="h-4 w-px bg-border hidden sm:block" />
                 <Button size="sm" onClick={handleNewItem} className="shadow-sm">
@@ -497,6 +499,11 @@ export default function AdminPage() {
               onEdit={(p) => { setEditingParto(p); setShowPartoForm(true); }}
               onDelete={handleDeleteParto} onRefresh={loadPartos}
             />
+          )}
+
+          {/* ── Sección: Página web (landing) ── */}
+          {!showingForm && activeTab === "web" && (
+            <AdminLandingPage supabase={supabase} />
           )}
 
           {/* ── Sección: Configuración ── */}
