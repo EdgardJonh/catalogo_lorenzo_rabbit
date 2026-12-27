@@ -47,6 +47,25 @@ export async function GET(req: Request) {
   }
 }
 
+const ESTADOS = ['Disponible', 'Reservado', 'no Disponible'];
+
+/**
+ * Al cambiar la disponibilidad desde el admin se cierra el apartado en línea:
+ * - "no Disponible" → la reserva activa queda confirmada (vendido)
+ * - "Disponible"    → la reserva activa queda liberada
+ * - "Reservado"     → reserva manual: sin vencimiento
+ */
+async function cerrarReservas(supabase: ReturnType<typeof getSupabaseClient>, id: string, disponibilidad: string) {
+  if (disponibilidad === 'Reservado') return;
+  const { error } = await supabase
+    .from('reservas')
+    .update({ estado: disponibilidad === 'no Disponible' ? 'confirmada' : 'liberada' })
+    .eq('conejo_id', id)
+    .eq('estado', 'activa');
+  // Si aún no se corre supabase/add_reservas.sql la tabla no existe: no bloquea el cambio
+  if (error) console.error('No se pudieron cerrar las reservas de', id, error.message);
+}
+
 export async function POST(req: Request) {
   try {
     const unauthorized = await requireAdmin(req);
@@ -55,6 +74,9 @@ export async function POST(req: Request) {
     const body = await req.json();
 
     const fechaISO = toISODateFromDMY(body.fechaNacimiento);
+    // Conejito nuevo (sin original) o disponibilidad cambiada en el formulario
+    const cambiaDisponibilidad =
+      body.disponibilidadOriginal === undefined || body.disponibilidad !== body.disponibilidadOriginal;
 
     const porcentajeDescuento = body.porcentaje_descuento ?? (body.tieneDescuento ? 30 : 0);
     const tieneDescuento = porcentajeDescuento > 0;
@@ -68,7 +90,15 @@ export async function POST(req: Request) {
       tiene_descuento: tieneDescuento,
       porcentaje_descuento: porcentajeDescuento,
       fecha_nacimiento: fechaISO,
-      disponibilidad: body.disponibilidad,
+      // Si el formulario no cambió la disponibilidad no se toca: un cliente pudo
+      // reservar mientras el admin editaba y no hay que pisar esa reserva.
+      ...(cambiaDisponibilidad
+        ? {
+            disponibilidad: body.disponibilidad,
+            // Fuera de "Reservado" no queda apartado; si sigue reservado se conserva su vencimiento
+            ...(body.disponibilidad !== 'Reservado' ? { reservado_hasta: null } : {}),
+          }
+        : {}),
       foto_principal: body.fotoPrincipal,
       fotos_adicionales: body.fotosAdicionales || [],
       reproductor: body.reproductor,
@@ -77,8 +107,13 @@ export async function POST(req: Request) {
       id_cruza: body.idCruza || null,
     };
 
+    if (!ESTADOS.includes(body.disponibilidad)) {
+      return NextResponse.json({ error: 'disponibilidad inválida' }, { status: 400 });
+    }
+
     const { error } = await supabase.from('conejos').upsert(payload, { onConflict: 'id' });
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (cambiaDisponibilidad) await cerrarReservas(supabase, body.id, body.disponibilidad);
     return NextResponse.json({ ok: true });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'Error' }, { status: 500 });
@@ -97,13 +132,15 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: 'id requerido' }, { status: 400 });
     }
 
-    const patch: Record<string, boolean | string> = {};
+    const patch: Record<string, boolean | string | null> = {};
     if (visible !== undefined) patch.visible = visible;
     if (disponibilidad !== undefined) {
-      if (disponibilidad !== 'Disponible' && disponibilidad !== 'no Disponible') {
+      if (!ESTADOS.includes(disponibilidad)) {
         return NextResponse.json({ error: 'disponibilidad inválida' }, { status: 400 });
       }
       patch.disponibilidad = disponibilidad;
+      // El admin decide: sin vencimiento automático
+      patch.reservado_hasta = null;
     }
 
     if (Object.keys(patch).length === 0) {
@@ -116,6 +153,7 @@ export async function PATCH(req: Request) {
     const { error } = await supabase.from('conejos').update(patch).eq('id', id);
 
     if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+    if (disponibilidad !== undefined) await cerrarReservas(supabase, id, disponibilidad);
     return NextResponse.json({ ok: true });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || 'Error' }, { status: 500 });

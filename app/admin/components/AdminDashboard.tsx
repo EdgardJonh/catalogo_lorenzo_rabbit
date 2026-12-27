@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, type ReactNode } from "react";
+import { estaDisponible } from "@/app/components/catalogo";
 import { Conejo, Cruza, Gestacion, Parto } from "@/lib/supabase";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -38,7 +39,7 @@ export default function AdminDashboard({ conejos, cruzas, gestaciones, partos, o
     const hembras = new Set(prenezes.map(p => p.cruza.idMadre)).size;
 
     const disponibles = conejos
-      .filter(c => c.disponibilidad === "Disponible" && (c.categoria ?? "ventas") === "ventas")
+      .filter(c => estaDisponible(c) && (c.categoria ?? "ventas") === "ventas")
       .sort((a, b) => convertDMYToYMD(b.fechaNacimiento).localeCompare(convertDMYToYMD(a.fechaNacimiento)));
 
     return { proximosPartos, nidales, gestando, hembras, disponibles };

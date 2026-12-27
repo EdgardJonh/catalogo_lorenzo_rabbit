@@ -174,6 +174,8 @@ export default function AdminConejoForm({ conejo, cruzas, conejos, onSave, onCan
           porcentaje_descuento: porcentajeDescuento,
           fechaNacimiento: formData.fechaNacimiento,
           disponibilidad: formData.disponibilidad,
+          // Con esto el servidor sabe si la disponibilidad se cambió aquí o no
+          disponibilidadOriginal: conejo?.disponibilidad,
           fotoPrincipal: finalFotoPrincipal,
           fotosAdicionales: finalFotosAdicionales,
           reproductor: formData.categoria !== "ventas",
@@ -423,6 +425,7 @@ export default function AdminConejoForm({ conejo, cruzas, conejos, onSave, onCan
                       <Pastillas
                         opciones={[
                           { value: "Disponible", label: "Disponible", activa: "border-emerald-500 bg-emerald-500 text-white shadow-md" },
+                          { value: "Reservado", label: "Reservado", activa: "border-amber-500 bg-amber-500 text-white shadow-md" },
                           { value: "no Disponible", label: "No disponible", activa: "border-red-500 bg-red-500 text-white shadow-md" },
                         ]}
                         valor={formData.disponibilidad}
@@ -557,8 +560,8 @@ export default function AdminConejoForm({ conejo, cruzas, conejos, onSave, onCan
                   </dl>
                   {showVentaFields && (
                     <div className="flex flex-wrap gap-1.5 text-xs">
-                      <span className={cn("rounded-full px-2.5 py-0.5 font-semibold", formData.disponibilidad === "Disponible" ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-700")}>
-                        {formData.disponibilidad === "Disponible" ? "Disponible" : "No disponible"}
+                      <span className={cn("rounded-full px-2.5 py-0.5 font-semibold", formData.disponibilidad === "Disponible" ? "bg-emerald-100 text-emerald-700" : formData.disponibilidad === "Reservado" ? "bg-amber-100 text-amber-700" : "bg-red-100 text-red-700")}>
+                        {formData.disponibilidad === "Disponible" ? "Disponible" : formData.disponibilidad === "Reservado" ? "Reservado" : "No disponible"}
                       </span>
                       <span className={cn("rounded-full px-2.5 py-0.5 font-semibold", formData.visible ? "bg-violet-100 text-violet-700" : "bg-muted text-muted-foreground")}>
                         {formData.visible ? "Visible en catálogo" : "Oculto del catálogo"}

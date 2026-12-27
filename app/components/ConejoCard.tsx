@@ -5,8 +5,15 @@ import { FaCamera, FaWhatsapp, FaTimes } from "react-icons/fa";
 import ConejoModal from "./ConejoModal";
 import type { Camada, Progenitor } from "../../lib/supabase";
 import {
-  type ConejoCatalogo, descuentoDe, estaDisponible, formatoCLP, precioFinal, textoEdad, urlWhatsapp,
+  type ConejoCatalogo, type EstadoConejo, RESERVA_MINUTOS, descuentoDe, estadoConejo, formatoCLP, precioFinal, textoEdad, urlWhatsapp,
 } from "./catalogo";
+
+/** Etiqueta y colores de cada estado */
+const ESTADO: Record<EstadoConejo, { texto: string; solido: string; suave: string }> = {
+  disponible: { texto: "Disponible", solido: "bg-emerald-500 text-white", suave: "bg-emerald-100 text-emerald-700" },
+  reservado: { texto: "Reservado", solido: "bg-amber-500 text-white", suave: "bg-amber-100 text-amber-700" },
+  "no-disponible": { texto: "No disponible", solido: "bg-red-500 text-white", suave: "bg-red-100 text-red-600" },
+};
 
 const nombreProgenitor = (p: Progenitor) => (p.nombre ? `${p.nombre} (${p.id})` : p.id);
 
@@ -53,7 +60,8 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
   const [reservaAbierta, setReservaAbierta] = useState(false);
   const [progenitorAbierto, setProgenitorAbierto] = useState<Progenitor | null>(null);
 
-  const disponible = estaDisponible(conejo);
+  const estado = estadoConejo(conejo);
+  const disponible = estado === "disponible";
   const descuento = descuentoDe(conejo);
   const precio = precioFinal(conejo);
   const edad = textoEdad(conejo.fechaNacimiento);
@@ -73,11 +81,14 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
     };
   }, [galeriaAbierta]);
 
-  const irAWhatsapp = () => {
+  const mensajeWhatsapp = (reserva: { codigo: string; nombre: string; expira: string }) => {
     const padres = camada
       ? `\n• Padre: ${camada.padre ? nombreProgenitor(camada.padre) : "—"}\n• Madre: ${camada.madre ? nombreProgenitor(camada.madre) : "—"}`
       : "";
-    const mensaje = `¡Hola! Me interesa reservar a ${conejo.nombre ? `${conejo.nombre} (${conejo.id})` : `el conejito ${conejo.id}`} 🐰
+    const hasta = new Date(reserva.expira).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
+    return `¡Hola! Soy ${reserva.nombre} y aparté a ${conejo.nombre ? `${conejo.nombre} (${conejo.id})` : `el conejito ${conejo.id}`} en el catálogo 🐰
+
+🔖 *Código de reserva: ${reserva.codigo}* (apartado hasta las ${hasta})
 
 📋 *Información del conejito:*
 • ID: ${conejo.id}
@@ -86,9 +97,7 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
 • Fecha de nacimiento: ${conejo.fechaNacimiento}
 • Precio: ${formatoCLP(precio)}${padres}
 
-¿Está disponible para reserva? ¡Gracias! 😊`;
-    window.open(urlWhatsapp(mensaje), "_blank", "noopener,noreferrer");
-    setReservaAbierta(false);
+¿Cómo hago el abono del 50 %? ¡Gracias! 😊`;
   };
 
   return (
@@ -109,8 +118,8 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
           quality={70}
           loading="lazy"
         />
-        <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-bold shadow-sm ${disponible ? "bg-emerald-500 text-white" : "bg-red-500 text-white"}`}>
-          {disponible ? "Disponible" : "No disponible"}
+        <span className={`absolute left-3 top-3 rounded-full px-2.5 py-1 text-xs font-bold shadow-sm ${ESTADO[estado].solido}`}>
+          {ESTADO[estado].texto}
         </span>
         {descuento > 0 && disponible && (
           <span className="absolute right-3 top-3 rounded-full bg-rose-500 px-2.5 py-1 text-xs font-bold text-white shadow-sm">
@@ -177,7 +186,7 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
               : "cursor-not-allowed bg-gray-100 text-gray-400"
           }`}
         >
-          {disponible ? <><FaWhatsapp className="text-lg" /> Reservar</> : "No disponible"}
+          {disponible ? <><FaWhatsapp className="text-lg" /> Reservar</> : ESTADO[estado].texto}
         </button>
       </div>
 
@@ -185,7 +194,7 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
         <ConejoModal fotos={fotos} onClose={() => setGaleriaAbierta(false)} id={titulo}>
           <DetalleConejo
             conejo={conejo} titulo={titulo} camada={camada} edad={edad} precio={precio} descuento={descuento}
-            disponible={disponible} esMacho={esMacho}
+            estado={estado} esMacho={esMacho}
             onReservar={() => { setGaleriaAbierta(false); setReservaAbierta(true); }}
             onProgenitor={p => { setGaleriaAbierta(false); setProgenitorAbierto(p); }}
           />
@@ -200,70 +209,167 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
       )}
       {reservaAbierta && (
         <ConfirmarReserva
-          conejo={conejo} titulo={titulo} precio={precio}
-          onCancelar={() => setReservaAbierta(false)} onConfirmar={irAWhatsapp}
+          conejo={conejo} titulo={titulo} precio={precio} disponible={disponible}
+          onCerrar={() => setReservaAbierta(false)} mensajeWhatsapp={mensajeWhatsapp}
         />
       )}
     </article>
   );
 }
 
-/** Resumen antes de abrir WhatsApp (reemplaza al confirm() del navegador). */
-function ConfirmarReserva({ conejo, titulo, precio, onCancelar, onConfirmar }: {
-  conejo: ConejoCatalogo; titulo: string; precio: number; onCancelar: () => void; onConfirmar: () => void;
+type Reserva = { codigo: string; nombre: string; expira: string };
+const NOMBRE_GUARDADO = "lorenzo-nombre-reserva";
+
+/**
+ * Aparta el conejito en el servidor antes de ir a WhatsApp. La reserva es
+ * atómica: si varias personas confirman a la vez, solo una la obtiene y el
+ * resto ve que ya fue reservado.
+ */
+function ConfirmarReserva({ conejo, titulo, precio, disponible, onCerrar, mensajeWhatsapp }: {
+  conejo: ConejoCatalogo; titulo: string; precio: number; disponible: boolean;
+  onCerrar: () => void; mensajeWhatsapp: (r: Reserva) => string;
 }) {
+  const [nombre, setNombre] = useState("");
+  const [enviando, setEnviando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reserva, setReserva] = useState<Reserva | null>(null);
+
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onCancelar(); };
+    try { setNombre(localStorage.getItem(NOMBRE_GUARDADO) || ""); } catch { /* sin localStorage */ }
+  }, []);
+
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onCerrar(); };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, [onCancelar]);
+  }, [onCerrar]);
+
+  // Otra persona lo reservó (o el criadero lo cambió) mientras este modal estaba abierto
+  const tomado = !reserva && !disponible;
+
+  const reservar = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const limpio = nombre.replace(/\s+/g, " ").trim();
+    if (limpio.length < 2) { setError("Escribe tu nombre para apartarlo."); return; }
+    setEnviando(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/reservas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: conejo.id, nombre: limpio }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || "No se pudo reservar. Intenta de nuevo.");
+      try { localStorage.setItem(NOMBRE_GUARDADO, limpio); } catch { /* sin localStorage */ }
+      setReserva({ codigo: json.codigo, nombre: limpio, expira: json.expira });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo reservar. Intenta de nuevo.");
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  const horas = RESERVA_MINUTOS >= 60 ? `${RESERVA_MINUTOS / 60} ${RESERVA_MINUTOS === 60 ? "hora" : "horas"}` : `${RESERVA_MINUTOS} minutos`;
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center" onClick={onCancelar} role="dialog" aria-modal="true" aria-label={`Reservar a ${titulo}`}>
+    <div className="fixed inset-0 z-[9999] flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center" onClick={onCerrar} role="dialog" aria-modal="true" aria-label={`Reservar a ${titulo}`}>
       <div className="relative w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={e => e.stopPropagation()}>
-        <button type="button" onClick={onCancelar} className="absolute right-3 top-3 z-10 rounded-full bg-white/90 p-2 text-gray-500 hover:text-gray-800" aria-label="Cerrar">
+        <button type="button" onClick={onCerrar} className="absolute right-3 top-3 z-10 rounded-full bg-white/90 p-2 text-gray-500 hover:text-gray-800" aria-label="Cerrar">
           <FaTimes />
         </button>
         <div className="flex items-center gap-4 border-b p-5">
-          <span className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl">
+          <span className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl ${tomado ? "grayscale" : ""}`}>
             <Foto src={conejo.fotoPrincipal} alt="" fill className="object-cover" sizes="80px" />
           </span>
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-violet-600">Vas a reservar a</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-violet-600">
+              {reserva ? "¡Apartado para ti!" : "Vas a reservar a"}
+            </p>
             <p className="truncate text-xl font-bold text-gray-900">{titulo}</p>
             <p className="text-sm text-gray-500">{conejo.raza} · {conejo.sexo}</p>
           </div>
         </div>
-        <div className="space-y-2 p-5 text-sm">
-          <div className="flex justify-between"><span className="text-gray-500">Precio</span><span className="font-bold text-gray-900">{formatoCLP(precio)}</span></div>
-          <div className="flex justify-between"><span className="text-gray-500">Reserva (50 %)</span><span className="font-bold text-violet-700">{formatoCLP(Math.round(precio / 2))}</span></div>
-          <p className="pt-2 text-xs leading-relaxed text-gray-500">
-            Se abrirá WhatsApp con los datos del conejito para coordinar la reserva. El 50 % restante se paga el día de la entrega.
-          </p>
-        </div>
-        <div className="flex gap-2 p-5 pt-0">
-          <button type="button" onClick={onCancelar} className="flex-1 rounded-2xl border border-gray-200 py-3 font-semibold text-gray-700 hover:bg-gray-50">
-            Cancelar
-          </button>
-          <button type="button" onClick={onConfirmar} className="flex flex-[1.4] items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-3 font-bold text-white hover:bg-emerald-600">
-            <FaWhatsapp className="text-lg" /> Ir a WhatsApp
-          </button>
-        </div>
+
+        {reserva ? (
+          /* Reserva lograda: código + WhatsApp (enlace directo, no lo bloquea el navegador) */
+          <div className="space-y-4 p-5">
+            <div className="rounded-2xl bg-emerald-50 p-4 text-center">
+              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Tu código de reserva</p>
+              <p className="mt-1 font-mono text-3xl font-extrabold tracking-widest text-emerald-700">{reserva.codigo}</p>
+              <p className="mt-1 text-xs text-emerald-800">
+                Apartado hasta las {new Date(reserva.expira).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" })}
+              </p>
+            </div>
+            <p className="text-sm leading-relaxed text-gray-600">
+              Envíanos el mensaje por WhatsApp para coordinar el abono del 50 % ({formatoCLP(Math.round(precio / 2))}).
+              Si no lo confirmamos en {horas}, vuelve a quedar disponible.
+            </p>
+            <a
+              href={urlWhatsapp(mensajeWhatsapp(reserva))}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-3.5 font-bold text-white hover:bg-emerald-600"
+            >
+              <FaWhatsapp className="text-lg" /> Enviar por WhatsApp
+            </a>
+          </div>
+        ) : tomado ? (
+          <div className="space-y-4 p-5">
+            <p className="rounded-2xl bg-amber-50 p-4 text-sm font-medium text-amber-800">
+              Alguien acaba de reservar a {titulo}. Mira los otros conejitos disponibles o escríbenos para la próxima camada.
+            </p>
+            <button type="button" onClick={onCerrar} className="w-full rounded-2xl border border-gray-200 py-3 font-semibold text-gray-700 hover:bg-gray-50">
+              Ver otros conejitos
+            </button>
+          </div>
+        ) : (
+          <form onSubmit={reservar}>
+            <div className="space-y-2 p-5 text-sm">
+              <div className="flex justify-between"><span className="text-gray-500">Precio</span><span className="font-bold text-gray-900">{formatoCLP(precio)}</span></div>
+              <div className="flex justify-between"><span className="text-gray-500">Reserva (50 %)</span><span className="font-bold text-violet-700">{formatoCLP(Math.round(precio / 2))}</span></div>
+              <label className="block pt-3">
+                <span className="mb-1.5 block text-xs font-semibold text-gray-600">Tu nombre</span>
+                <input
+                  value={nombre}
+                  onChange={e => setNombre(e.target.value)}
+                  maxLength={60}
+                  autoComplete="name"
+                  placeholder="Ej: Camila Soto"
+                  className="h-11 w-full rounded-xl border border-gray-200 px-4 text-base text-gray-900 outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
+                />
+              </label>
+              {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
+              <p className="pt-1 text-xs leading-relaxed text-gray-500">
+                Lo apartamos para ti por {horas} y te damos un código para enviarlo por WhatsApp. El 50 % restante se paga el día de la entrega.
+              </p>
+            </div>
+            <div className="flex gap-2 p-5 pt-0">
+              <button type="button" onClick={onCerrar} className="flex-1 rounded-2xl border border-gray-200 py-3 font-semibold text-gray-700 hover:bg-gray-50">
+                Cancelar
+              </button>
+              <button type="submit" disabled={enviando} className="flex flex-[1.4] items-center justify-center gap-2 rounded-2xl bg-violet-600 py-3 font-bold text-white hover:bg-violet-700 disabled:cursor-wait disabled:opacity-70">
+                {enviando ? "Apartando…" : "Apartar conejito"}
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
 }
 
 /** Panel de información dentro del visor de fotos. */
-function DetalleConejo({ conejo, titulo, camada, edad, precio, descuento, disponible, esMacho, onReservar, onProgenitor }: {
+function DetalleConejo({ conejo, titulo, camada, edad, precio, descuento, estado, esMacho, onReservar, onProgenitor }: {
   conejo: ConejoCatalogo; titulo: string; camada?: Camada; edad: string | null; precio: number; descuento: number;
-  disponible: boolean; esMacho: boolean; onReservar: () => void; onProgenitor: (p: Progenitor) => void;
+  estado: EstadoConejo; esMacho: boolean; onReservar: () => void; onProgenitor: (p: Progenitor) => void;
 }) {
+  const disponible = estado === "disponible";
   return (
     <div className="flex h-full flex-col gap-5">
       <div className="pr-10 md:pr-12">
-        <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-bold ${disponible ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"}`}>
-          {disponible ? "Disponible" : "No disponible"}
+        <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-bold ${ESTADO[estado].suave}`}>
+          {ESTADO[estado].texto}
         </span>
         <h2 className="mt-2 text-3xl font-extrabold text-gray-900">{titulo}</h2>
         {conejo.nombre && <p className="text-sm text-gray-500">Código {conejo.id}</p>}
@@ -303,7 +409,7 @@ function DetalleConejo({ conejo, titulo, camada, edad, precio, descuento, dispon
             disponible ? "bg-violet-600 text-white shadow-md shadow-violet-600/25 hover:bg-violet-700 active:scale-[0.98]" : "cursor-not-allowed bg-gray-100 text-gray-400"
           }`}
         >
-          {disponible ? <><FaWhatsapp className="text-lg" /> Reservar por WhatsApp</> : "No disponible"}
+          {disponible ? <><FaWhatsapp className="text-lg" /> Reservar</> : ESTADO[estado].texto}
         </button>
       </div>
     </div>

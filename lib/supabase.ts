@@ -19,6 +19,8 @@ export interface ConejoDB {
   categoria?: CategoriaConejo;
   visible: boolean;
   id_cruza?: string | null;
+  /** Fin del apartado en línea (null con 'Reservado' = reserva manual sin vencimiento) */
+  reservado_hasta?: string | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -41,6 +43,8 @@ export interface Conejo {
   visible: boolean;
   /** Cruza (camada) de la que nació */
   idCruza?: string | null;
+  /** Fin del apartado en línea (ISO). null con "Reservado" = reserva manual sin vencimiento */
+  reservadoHasta?: string | null;
 }
 
 /** Padre o madre mostrado en el catálogo */
@@ -182,6 +186,7 @@ export function mapConejoDBToConejo(conejoDB: ConejoDB): Conejo {
     categoria: conejoDB.categoria || 'ventas',
     visible: conejoDB.visible ?? true, // Default true si no existe
     idCruza: conejoDB.id_cruza ?? null,
+    reservadoHasta: conejoDB.reservado_hasta ?? null,
   };
 }
 

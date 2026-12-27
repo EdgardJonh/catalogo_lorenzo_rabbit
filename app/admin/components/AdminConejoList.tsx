@@ -11,6 +11,8 @@ import {
   ScanSearch, X, ImageOff,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import AdminReservas, { EstadoBadge } from "./AdminReservas";
+import { estaDisponible } from "@/app/components/catalogo";
 
 /** Miniatura de la foto principal, para reconocer al conejo en la fila */
 function Miniatura({ conejo, size = "h-10 w-10", onClick }: { conejo: Conejo; size?: string; onClick: () => void }) {
@@ -198,7 +200,8 @@ export default function AdminConejoList({
   };
 
   const handleToggleDisponibilidad = async (c: Conejo) => {
-    const nueva = c.disponibilidad === "Disponible" ? "no Disponible" : "Disponible";
+    // Disponible (o apartado vencido) → no disponible; reservado o no disponible → disponible
+    const nueva = estaDisponible(c) ? "no Disponible" : "Disponible";
     setUpdatingDisponibilidad(c.id);
     try { await onToggleDisponibilidad(c.id, nueva); } finally { setUpdatingDisponibilidad(null); }
   };
@@ -219,6 +222,8 @@ export default function AdminConejoList({
   }
 
   return (
+    <>
+    <AdminReservas conejos={conejos} onCambiar={onToggleDisponibilidad} />
     <Card>
       <CardHeader className="pb-4 space-y-3">
         <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">
@@ -304,9 +309,7 @@ export default function AdminConejoList({
                   </td>
                   <td className="px-4 py-3 text-muted-foreground">{c.fechaNacimiento}</td>
                   <td className="px-4 py-3">
-                    <Badge variant={c.disponibilidad === "Disponible" ? "default" : "destructive"}>
-                      {c.disponibilidad}
-                    </Badge>
+                    <EstadoBadge conejo={c} />
                   </td>
                   <td className="px-4 py-3">
                     {(() => {
@@ -329,10 +332,10 @@ export default function AdminConejoList({
                         variant="outline" size="icon"
                         onClick={() => handleToggleDisponibilidad(c)}
                         disabled={updatingDisponibilidad === c.id}
-                        title={c.disponibilidad === "Disponible" ? "Marcar no disponible" : "Marcar disponible"}
-                        className={c.disponibilidad === "Disponible" ? "text-destructive hover:text-destructive hover:bg-destructive/10" : "text-primary hover:bg-primary/10"}
+                        title={estaDisponible(c) ? "Marcar no disponible" : "Marcar disponible"}
+                        className={estaDisponible(c) ? "text-destructive hover:text-destructive hover:bg-destructive/10" : "text-primary hover:bg-primary/10"}
                       >
-                        {updatingDisponibilidad === c.id ? <Loader2 className="h-4 w-4 animate-spin" /> : c.disponibilidad === "Disponible" ? <XCircle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+                        {updatingDisponibilidad === c.id ? <Loader2 className="h-4 w-4 animate-spin" /> : estaDisponible(c) ? <XCircle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
                       </Button>
                       <Button
                         variant="outline" size="icon"
@@ -376,8 +379,8 @@ export default function AdminConejoList({
                   <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => setConejoPreview(c)} title="Ver conejito">
                     <ScanSearch className="h-3.5 w-3.5" />
                   </Button>
-                  <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleToggleDisponibilidad(c)} disabled={updatingDisponibilidad === c.id} title={c.disponibilidad === "Disponible" ? "Marcar no disponible" : "Marcar disponible"}>
-                    {updatingDisponibilidad === c.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : c.disponibilidad === "Disponible" ? <XCircle className="h-3.5 w-3.5 text-destructive" /> : <CheckCircle2 className="h-3.5 w-3.5 text-primary" />}
+                  <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleToggleDisponibilidad(c)} disabled={updatingDisponibilidad === c.id} title={estaDisponible(c) ? "Marcar no disponible" : "Marcar disponible"}>
+                    {updatingDisponibilidad === c.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : estaDisponible(c) ? <XCircle className="h-3.5 w-3.5 text-destructive" /> : <CheckCircle2 className="h-3.5 w-3.5 text-primary" />}
                   </Button>
                   <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => handleToggleVisible(c)} disabled={updatingVisible === c.id} title={c.visible ? "Ocultar" : "Mostrar"}>
                     {updatingVisible === c.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : c.visible ? <EyeOff className="h-3.5 w-3.5 text-amber-500" /> : <Eye className="h-3.5 w-3.5 text-primary" />}
@@ -393,7 +396,7 @@ export default function AdminConejoList({
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div><span className="text-muted-foreground">Precio: </span><span className="font-semibold text-primary">{formatoCLP(c.precio)}</span></div>
                 <div><span className="text-muted-foreground">Nacimiento: </span><span className="text-foreground">{c.fechaNacimiento}</span></div>
-                <div className="flex items-center gap-1.5"><span className="text-muted-foreground">Estado:</span><Badge variant={c.disponibilidad === "Disponible" ? "default" : "destructive"} className="text-xs">{c.disponibilidad}</Badge></div>
+                <div className="flex items-center gap-1.5"><span className="text-muted-foreground">Estado:</span><EstadoBadge conejo={c} className="text-xs" /></div>
                 <div className="flex items-center gap-1.5"><span className="text-muted-foreground">Visible:</span><Badge variant={c.visible ? "default" : "outline"} className="text-xs">{c.visible ? "Sí" : "No"}</Badge></div>
                 <div className="flex items-center gap-1.5 col-span-2">
                   <span className="text-muted-foreground">Categoría:</span>
@@ -442,5 +445,6 @@ export default function AdminConejoList({
         />
       )}
     </Card>
+    </>
   );
 }

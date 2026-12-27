@@ -14,6 +14,7 @@ export interface ConejoCatalogo {
   fotosAdicionales: string[];
   reproductor: boolean;
   idCruza?: string | null;
+  reservadoHasta?: string | null;
 }
 
 export const WHATSAPP_NUMERO = "56962702742";
@@ -28,7 +29,23 @@ export const urlWhatsapp = (mensaje: string) =>
 export const formatoCLP = (valor: number) =>
   new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 0 }).format(valor);
 
-export const estaDisponible = (c: ConejoCatalogo) => c.disponibilidad === "Disponible";
+/** Minutos que dura el apartado que hace un cliente desde el catálogo. */
+export const RESERVA_MINUTOS: number = 120;
+
+/**
+ * "Reservado" vigente: apartado en línea que aún no vence, o reserva manual del
+ * admin (sin fecha de término). Un apartado vencido vuelve a contar como disponible.
+ */
+export const reservaVigente = (c: Pick<ConejoCatalogo, "disponibilidad" | "reservadoHasta">, ahora = Date.now()) =>
+  c.disponibilidad === "Reservado" && (!c.reservadoHasta || new Date(c.reservadoHasta).getTime() > ahora);
+
+export const estaDisponible = (c: Pick<ConejoCatalogo, "disponibilidad" | "reservadoHasta">, ahora = Date.now()) =>
+  c.disponibilidad === "Disponible" || (c.disponibilidad === "Reservado" && !reservaVigente(c, ahora));
+
+export type EstadoConejo = "disponible" | "reservado" | "no-disponible";
+
+export const estadoConejo = (c: Pick<ConejoCatalogo, "disponibilidad" | "reservadoHasta">, ahora = Date.now()): EstadoConejo =>
+  estaDisponible(c, ahora) ? "disponible" : reservaVigente(c, ahora) ? "reservado" : "no-disponible";
 
 /** Porcentaje de descuento aplicado (0 si no tiene). */
 export const descuentoDe = (c: ConejoCatalogo) =>

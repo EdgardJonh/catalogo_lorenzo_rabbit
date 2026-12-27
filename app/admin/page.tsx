@@ -130,6 +130,26 @@ export default function AdminPage() {
     return () => subscription.unsubscribe();
   }, [supabase]);
 
+  // Tiempo real: si un cliente reserva desde el catálogo, la lista se actualiza sola
+  useEffect(() => {
+    if (!supabase || !isAuthenticated) return;
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    const canal = supabase
+      .channel("admin-conejos")
+      .on("postgres_changes", { event: "*", schema: "public", table: "conejos" }, () => {
+        clearTimeout(espera);
+        espera = setTimeout(async () => {
+          const { data } = await supabase.from("conejos").select("*").order("created_at", { ascending: false });
+          if (data) setConejos(data.map(mapConejoDBToConejo));
+        }, 400);
+      })
+      .subscribe();
+    return () => {
+      clearTimeout(espera);
+      supabase.removeChannel(canal);
+    };
+  }, [supabase, isAuthenticated]);
+
   const handleAuth = async (email: string, password: string) => {
     if (!supabase) throw new Error("Supabase no inicializado");
     const { error } = await supabase.auth.signInWithPassword({ email, password });

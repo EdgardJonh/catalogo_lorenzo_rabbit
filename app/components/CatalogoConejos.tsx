@@ -6,7 +6,8 @@ import { luckiestGuy } from "../fonts";
 import ConejoCard from "./ConejoCard";
 import CatalogoMenu, { FILTROS_INICIALES, contarFiltros, type Filtros, type SeccionCatalogo } from "./CatalogoMenu";
 import BienvenidaModal from "./BienvenidaModal";
-import type { Camada } from "../../lib/supabase";
+import { mapConejoDBToConejo, type Camada, type ConejoDB } from "../../lib/supabase";
+import { createSupabaseBrowserClient } from "../../lib/supabaseBrowser";
 import { type ConejoCatalogo, MAPA_PUNTO_ENTREGA, SITIO_WEB, estaDisponible, precioFinal, fechaConDia, parseFecha, urlWhatsapp } from "./catalogo";
 
 interface CatalogoConejosProps {
@@ -29,7 +30,66 @@ const GRUPOS: { id: Exclude<SeccionCatalogo, "todos">; titulo: string; descripci
   { id: "reproductores", titulo: "Nuestros reproductores", descripcion: "Los padres de nuestras camadas, de excelente calidad genética" },
 ];
 
-export default function CatalogoConejos({ conejos, camadas = {}, fechaProximaCamada }: CatalogoConejosProps) {
+/**
+ * Mantiene la lista al día sin recargar: escucha los cambios de la tabla
+ * "conejos" en Supabase (reservas, cambios del admin) y vuelve a pedirla al
+ * conectarse y cuando el usuario regresa a la pestaña, por si se perdió algo.
+ */
+function useConejosEnVivo(iniciales: ConejoCatalogo[]) {
+  const [conejos, setConejos] = useState(iniciales);
+  // Re-render periódico para que un apartado vencido vuelva a mostrarse disponible
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    let client: ReturnType<typeof createSupabaseBrowserClient>;
+    try {
+      client = createSupabaseBrowserClient();
+    } catch {
+      return; // Sin Supabase (datos locales): nada que escuchar
+    }
+
+    const recargar = async () => {
+      const { data, error } = await client
+        .from("conejos").select("*").eq("visible", true).order("created_at", { ascending: false });
+      if (!error && data) setConejos(data.map((c) => mapConejoDBToConejo(c as ConejoDB)));
+    };
+
+    const canal = client
+      .channel("catalogo-conejos")
+      .on("postgres_changes", { event: "*", schema: "public", table: "conejos" }, (cambio) => {
+        if (cambio.eventType === "DELETE") {
+          const id = (cambio.old as { id?: string }).id;
+          setConejos((lista) => lista.filter((c) => c.id !== id));
+          return;
+        }
+        const nuevo = mapConejoDBToConejo(cambio.new as ConejoDB);
+        setConejos((lista) => {
+          const existe = lista.some((c) => c.id === nuevo.id);
+          if (!nuevo.visible) return lista.filter((c) => c.id !== nuevo.id);
+          return existe ? lista.map((c) => (c.id === nuevo.id ? nuevo : c)) : [nuevo, ...lista];
+        });
+      })
+      .subscribe((estado) => {
+        // Al (re)conectar se recarga por si hubo cambios mientras no se escuchaba
+        if (estado === "SUBSCRIBED") recargar();
+      });
+
+    const alVolver = () => { if (document.visibilityState === "visible") recargar(); };
+    document.addEventListener("visibilitychange", alVolver);
+    const tick = setInterval(() => setTick((n) => n + 1), 30_000);
+
+    return () => {
+      document.removeEventListener("visibilitychange", alVolver);
+      clearInterval(tick);
+      client.removeChannel(canal);
+    };
+  }, []);
+
+  return conejos;
+}
+
+export default function CatalogoConejos({ conejos: conejosIniciales, camadas = {}, fechaProximaCamada }: CatalogoConejosProps) {
+  const conejos = useConejosEnVivo(conejosIniciales);
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_INICIALES);
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
   const cerrarFiltros = useCallback(() => setFiltrosAbiertos(false), []);
