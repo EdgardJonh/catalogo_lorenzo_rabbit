@@ -8,6 +8,7 @@ import CatalogoMenu, { FILTROS_INICIALES, contarFiltros, type Filtros, type Secc
 import BienvenidaModal from "./BienvenidaModal";
 import { mapConejoDBToConejo, type Camada, type ConejoDB } from "../../lib/supabase";
 import { createSupabaseBrowserClient } from "../../lib/supabaseBrowser";
+import { EVENTO_RESERVADO } from "./misReservas";
 import { type ConejoCatalogo, MAPA_PUNTO_ENTREGA, SITIO_WEB, estaDisponible, precioFinal, fechaConDia, parseFecha, urlWhatsapp } from "./catalogo";
 
 interface CatalogoConejosProps {
@@ -39,6 +40,17 @@ function useConejosEnVivo(iniciales: ConejoCatalogo[]) {
   const [conejos, setConejos] = useState(iniciales);
   // Re-render periódico para que un apartado vencido vuelva a mostrarse disponible
   const [, setTick] = useState(0);
+
+  // Reserva o cancelación hecha en este navegador: se refleja al instante (el tiempo real llega después)
+  useEffect(() => {
+    const alReservar = (e: Event) => {
+      const { id, disponibilidad, reservadoHasta } =
+        (e as CustomEvent<{ id: string; disponibilidad: string; reservadoHasta: string | null }>).detail;
+      setConejos((lista) => lista.map((c) => (c.id === id ? { ...c, disponibilidad, reservadoHasta } : c)));
+    };
+    window.addEventListener(EVENTO_RESERVADO, alReservar);
+    return () => window.removeEventListener(EVENTO_RESERVADO, alReservar);
+  }, []);
 
   useEffect(() => {
     let client: ReturnType<typeof createSupabaseBrowserClient>;

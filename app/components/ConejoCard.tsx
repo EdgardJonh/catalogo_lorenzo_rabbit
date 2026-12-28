@@ -1,8 +1,9 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Foto from "./Foto";
 import { FaCamera, FaWhatsapp, FaTimes } from "react-icons/fa";
 import ConejoModal from "./ConejoModal";
+import { type MiReserva, cancelarMiReserva, guardarMiReserva, useMiReserva } from "./misReservas";
 import type { Camada, Progenitor } from "../../lib/supabase";
 import {
   type ConejoCatalogo, type EstadoConejo, RESERVA_MINUTOS, descuentoDe, estadoConejo, formatoCLP, precioFinal, textoEdad, urlWhatsapp,
@@ -69,6 +70,15 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
   const titulo = conejo.nombre || conejo.id;
   const esMacho = conejo.sexo.toLowerCase().startsWith("m");
 
+  // Apartado hecho desde este navegador. Solo cuenta si es el apartado vigente
+  // del conejito (mismo vencimiento): si lo liberaron y otra persona lo reservó, ya no es suyo.
+  const reservaGuardada = useMiReserva(conejo.id);
+  const miReserva =
+    estado === "reservado" && reservaGuardada && conejo.reservadoHasta &&
+    new Date(reservaGuardada.expira).getTime() === new Date(conejo.reservadoHasta).getTime()
+      ? reservaGuardada
+      : null;
+
   // El botón "atrás" del celular cierra la galería en vez de salir de la página
   useEffect(() => {
     if (!galeriaAbierta) return;
@@ -81,7 +91,7 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
     };
   }, [galeriaAbierta]);
 
-  const mensajeWhatsapp = (reserva: { codigo: string; nombre: string; expira: string }) => {
+  const mensajeWhatsapp = (reserva: MiReserva) => {
     const padres = camada
       ? `\n• Padre: ${camada.padre ? nombreProgenitor(camada.padre) : "—"}\n• Madre: ${camada.madre ? nombreProgenitor(camada.madre) : "—"}`
       : "";
@@ -176,18 +186,22 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
             Ver fotos
           </button>
         </div>
-        <button
-          type="button"
-          onClick={() => setReservaAbierta(true)}
-          disabled={!disponible}
-          className={`flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-base font-bold transition-all ${
-            disponible
-              ? "bg-violet-600 text-white shadow-md shadow-violet-600/25 hover:bg-violet-700 active:scale-[0.98]"
-              : "cursor-not-allowed bg-gray-100 text-gray-400"
-          }`}
-        >
-          {disponible ? <><FaWhatsapp className="text-lg" /> Reservar</> : ESTADO[estado].texto}
-        </button>
+        {miReserva ? (
+          <TuReserva conejoId={conejo.id} reserva={miReserva} urlMensaje={urlWhatsapp(mensajeWhatsapp(miReserva))} />
+        ) : (
+          <button
+            type="button"
+            onClick={() => setReservaAbierta(true)}
+            disabled={!disponible}
+            className={`flex w-full items-center justify-center gap-2 rounded-2xl py-3 text-base font-bold transition-all ${
+              disponible
+                ? "bg-violet-600 text-white shadow-md shadow-violet-600/25 hover:bg-violet-700 active:scale-[0.98]"
+                : "cursor-not-allowed bg-gray-100 text-gray-400"
+            }`}
+          >
+            {disponible ? <><FaWhatsapp className="text-lg" /> Reservar</> : ESTADO[estado].texto}
+          </button>
+        )}
       </div>
 
       {galeriaAbierta && (
@@ -217,8 +231,57 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
   );
 }
 
-type Reserva = { codigo: string; nombre: string; expira: string };
+type Reserva = MiReserva;
 const NOMBRE_GUARDADO = "lorenzo-nombre-reserva";
+
+const horaCorta = (iso: string) => new Date(iso).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
+
+/** En la tarjeta, cuando el apartado es de quien está mirando: reenviar o cancelar. */
+function TuReserva({ conejoId, reserva, urlMensaje }: { conejoId: string; reserva: MiReserva; urlMensaje: string }) {
+  const [confirmando, setConfirmando] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const cancelar = async () => {
+    setCancelando(true);
+    setError(null);
+    try {
+      await cancelarMiReserva(conejoId, reserva.codigo);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo cancelar");
+      setCancelando(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3">
+      <p className="text-sm text-amber-900">
+        <b>Lo apartaste tú</b> · código <b className="font-mono tracking-wider">{reserva.codigo}</b>
+        <span className="block text-xs text-amber-800">Apartado hasta las {horaCorta(reserva.expira)} · si ya nos escribiste, te responderemos pronto</span>
+      </p>
+      {error && <p className="text-xs text-red-700" role="alert">{error}</p>}
+      {confirmando ? (
+        <div className="flex gap-2">
+          <button type="button" onClick={() => setConfirmando(false)} disabled={cancelando} className="flex-1 rounded-xl border border-amber-300 bg-white py-2 text-sm font-semibold text-gray-700">
+            No
+          </button>
+          <button type="button" onClick={cancelar} disabled={cancelando} className="flex-[1.4] rounded-xl bg-red-500 py-2 text-sm font-bold text-white hover:bg-red-600 disabled:opacity-70">
+            {cancelando ? "Cancelando…" : "Sí, cancelar reserva"}
+          </button>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          <a href={urlMensaje} target="_blank" rel="noopener noreferrer" className="flex flex-[1.4] items-center justify-center gap-1.5 rounded-xl bg-emerald-500 py-2 text-sm font-bold text-white hover:bg-emerald-600">
+            <FaWhatsapp /> Reenviar
+          </a>
+          <button type="button" onClick={() => setConfirmando(true)} className="flex-1 rounded-xl border border-amber-300 bg-white py-2 text-sm font-semibold text-gray-700 hover:bg-amber-100">
+            Cancelar
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * Aparta el conejito en el servidor antes de ir a WhatsApp. La reserva es
@@ -238,19 +301,46 @@ function ConfirmarReserva({ conejo, titulo, precio, disponible, onCerrar, mensaj
     try { setNombre(localStorage.getItem(NOMBRE_GUARDADO) || ""); } catch { /* sin localStorage */ }
   }, []);
 
+  const [cancelando, setCancelando] = useState(false);
+  const enviandoRef = useRef(false);
+
+  // Con el código en pantalla (WhatsApp no se pudo abrir solo) no se cierra por
+  // accidente: hay que enviarlo o cancelar la reserva a propósito.
+  const cerrarSiSePuede = () => { if (!reserva) onCerrar(); };
+
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") onCerrar(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" && !reserva) onCerrar(); };
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, [onCerrar]);
+  }, [onCerrar, reserva]);
+
+  const cancelarReserva = async () => {
+    if (!reserva) return;
+    setCancelando(true);
+    try {
+      await cancelarMiReserva(conejo.id, reserva.codigo);
+      onCerrar();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo cancelar");
+      setCancelando(false);
+    }
+  };
 
   // Otra persona lo reservó (o el criadero lo cambió) mientras este modal estaba abierto
   const tomado = !reserva && !disponible;
 
   const reservar = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (enviandoRef.current) return; // doble clic: una sola reserva y una sola pestaña
     const limpio = nombre.replace(/\s+/g, " ").trim();
     if (limpio.length < 2) { setError("Escribe tu nombre para apartarlo."); return; }
+    // La pestaña de WhatsApp se abre YA, dentro del clic: si se abriera después de
+    // esperar al servidor, el navegador la bloquearía como ventana emergente.
+    const ventana = window.open("", "_blank");
+    try {
+      ventana?.document.write('<p style="font-family:sans-serif;padding:2rem;color:#555">Apartando tu conejito y abriendo WhatsApp…</p>');
+    } catch { /* sin acceso al documento: no importa */ }
+    enviandoRef.current = true;
     setEnviando(true);
     setError(null);
     try {
@@ -262,10 +352,23 @@ function ConfirmarReserva({ conejo, titulo, precio, disponible, onCerrar, mensaj
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.error || "No se pudo reservar. Intenta de nuevo.");
       try { localStorage.setItem(NOMBRE_GUARDADO, limpio); } catch { /* sin localStorage */ }
-      setReserva({ codigo: json.codigo, nombre: limpio, expira: json.expira });
+      const nueva = { codigo: json.codigo, nombre: limpio, expira: json.expira };
+      guardarMiReserva(conejo.id, nueva);
+      if (ventana && !ventana.closed) {
+        // Listo: WhatsApp en la otra pestaña y el cliente vuelve al catálogo,
+        // donde la tarjeta muestra su código para reenviar o cancelar.
+        ventana.opener = null;
+        ventana.location.href = urlWhatsapp(mensajeWhatsapp(nueva));
+        onCerrar();
+        return;
+      }
+      // El navegador no dejó abrir la pestaña: se muestra el código con el enlace
+      setReserva(nueva);
     } catch (err) {
+      ventana?.close();
       setError(err instanceof Error ? err.message : "No se pudo reservar. Intenta de nuevo.");
     } finally {
+      enviandoRef.current = false;
       setEnviando(false);
     }
   };
@@ -273,11 +376,13 @@ function ConfirmarReserva({ conejo, titulo, precio, disponible, onCerrar, mensaj
   const horas = RESERVA_MINUTOS >= 60 ? `${RESERVA_MINUTOS / 60} ${RESERVA_MINUTOS === 60 ? "hora" : "horas"}` : `${RESERVA_MINUTOS} minutos`;
 
   return (
-    <div className="fixed inset-0 z-[9999] flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center" onClick={onCerrar} role="dialog" aria-modal="true" aria-label={`Reservar a ${titulo}`}>
+    <div className="fixed inset-0 z-[9999] flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center" onClick={cerrarSiSePuede} role="dialog" aria-modal="true" aria-label={`Reservar a ${titulo}`}>
       <div className="relative w-full max-w-sm overflow-hidden rounded-3xl bg-white shadow-2xl" onClick={e => e.stopPropagation()}>
-        <button type="button" onClick={onCerrar} className="absolute right-3 top-3 z-10 rounded-full bg-white/90 p-2 text-gray-500 hover:text-gray-800" aria-label="Cerrar">
-          <FaTimes />
-        </button>
+        {!reserva && (
+          <button type="button" onClick={onCerrar} className="absolute right-3 top-3 z-10 rounded-full bg-white/90 p-2 text-gray-500 hover:text-gray-800" aria-label="Cerrar">
+            <FaTimes />
+          </button>
+        )}
         <div className="flex items-center gap-4 border-b p-5">
           <span className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl ${tomado ? "grayscale" : ""}`}>
             <Foto src={conejo.fotoPrincipal} alt="" fill className="object-cover" sizes="80px" />
@@ -303,16 +408,26 @@ function ConfirmarReserva({ conejo, titulo, precio, disponible, onCerrar, mensaj
             </div>
             <p className="text-sm leading-relaxed text-gray-600">
               Envíanos el mensaje por WhatsApp para coordinar el abono del 50 % ({formatoCLP(Math.round(precio / 2))}).
-              Si no lo confirmamos en {horas}, vuelve a quedar disponible.
+              Si no nos escribes, la reserva no queda hecha.
             </p>
+            {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
             <a
               href={urlWhatsapp(mensajeWhatsapp(reserva))}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={onCerrar}
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-3.5 font-bold text-white hover:bg-emerald-600"
             >
               <FaWhatsapp className="text-lg" /> Enviar por WhatsApp
             </a>
+            <button
+              type="button"
+              onClick={cancelarReserva}
+              disabled={cancelando}
+              className="w-full rounded-2xl py-2.5 text-sm font-semibold text-gray-500 hover:bg-gray-50 hover:text-gray-800 disabled:opacity-60"
+            >
+              {cancelando ? "Cancelando…" : "No enviar y cancelar la reserva"}
+            </button>
           </div>
         ) : tomado ? (
           <div className="space-y-4 p-5">
@@ -341,7 +456,7 @@ function ConfirmarReserva({ conejo, titulo, precio, disponible, onCerrar, mensaj
               </label>
               {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
               <p className="pt-1 text-xs leading-relaxed text-gray-500">
-                Lo apartamos para ti por {horas} y te damos un código para enviarlo por WhatsApp. El 50 % restante se paga el día de la entrega.
+                Lo apartamos para ti por {horas} y se abre WhatsApp con tu código de reserva. El 50 % restante se paga el día de la entrega.
               </p>
             </div>
             <div className="flex gap-2 p-5 pt-0">
@@ -349,7 +464,7 @@ function ConfirmarReserva({ conejo, titulo, precio, disponible, onCerrar, mensaj
                 Cancelar
               </button>
               <button type="submit" disabled={enviando} className="flex flex-[1.4] items-center justify-center gap-2 rounded-2xl bg-violet-600 py-3 font-bold text-white hover:bg-violet-700 disabled:cursor-wait disabled:opacity-70">
-                {enviando ? "Apartando…" : "Apartar conejito"}
+                {enviando ? "Apartando…" : <><FaWhatsapp className="text-lg" /> Apartar y enviar</>}
               </button>
             </div>
           </form>

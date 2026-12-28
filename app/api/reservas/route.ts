@@ -99,3 +99,45 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'No se pudo reservar. Intenta de nuevo.' }, { status: 500 });
   }
 }
+
+// DELETE { id, codigo } → el propio cliente cancela su apartado (solo quien tiene el código).
+export async function DELETE(req: Request) {
+  try {
+    const body = await req.json().catch(() => ({}));
+    const id = typeof body?.id === 'string' ? body.id.trim() : '';
+    const codigo = typeof body?.codigo === 'string' ? body.codigo.trim().toUpperCase() : '';
+    if (!id || !/^[0-9A-F]{5}$/.test(codigo)) {
+      return NextResponse.json({ error: 'Reserva inválida' }, { status: 400 });
+    }
+
+    const supabase = getSupabaseClient();
+    const { data: reserva, error } = await supabase
+      .from('reservas')
+      .select('id, expira')
+      .eq('conejo_id', id)
+      .eq('codigo', codigo)
+      .eq('estado', 'activa')
+      .maybeSingle();
+    if (error) throw error;
+    // Ya no está activa (vencida, confirmada o liberada por el admin): nada que cancelar
+    if (!reserva) return NextResponse.json({ ok: true, cancelada: false });
+
+    // Solo se libera si el conejito sigue con ESTE apartado (no si el admin lo
+    // confirmó o lo dejó sin vencimiento mientras tanto)
+    const { data: liberado, error: errorConejo } = await supabase
+      .from('conejos')
+      .update({ disponibilidad: 'Disponible', reservado_hasta: null })
+      .eq('id', id)
+      .eq('disponibilidad', 'Reservado')
+      .eq('reservado_hasta', reserva.expira)
+      .select('id');
+    if (errorConejo) throw errorConejo;
+    if (!liberado?.length) return NextResponse.json({ ok: true, cancelada: false });
+
+    await supabase.from('reservas').update({ estado: 'liberada' }).eq('id', reserva.id);
+    return NextResponse.json({ ok: true, cancelada: true });
+  } catch (e: any) {
+    console.error('Error al cancelar reserva:', e);
+    return NextResponse.json({ error: 'No se pudo cancelar. Intenta de nuevo.' }, { status: 500 });
+  }
+}
