@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Foto from "./Foto";
 import { FaCamera, FaWhatsapp, FaTimes } from "react-icons/fa";
 import ConejoModal from "./ConejoModal";
-import { type MiReserva, cancelarMiReserva, guardarMiReserva, useMiReserva } from "./misReservas";
+import { type MiReserva, cancelarMiReserva, guardarMiReserva, marcarEnviado, useMiReserva } from "./misReservas";
 import type { Camada, Progenitor } from "../../lib/supabase";
 import {
   type ConejoCatalogo, type EstadoConejo, RESERVA_MINUTOS, descuentoDe, estadoConejo, formatoCLP, precioFinal, textoEdad, urlWhatsapp,
@@ -237,10 +237,28 @@ const NOMBRE_GUARDADO = "lorenzo-nombre-reserva";
 const horaCorta = (iso: string) => new Date(iso).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
 
 /** En la tarjeta, cuando el apartado es de quien está mirando: reenviar o cancelar. */
+/** Minutos de espera antes de poder volver a abrir WhatsApp con el mismo código. */
+const ESPERA_REENVIO_MIN = 10;
+
 function TuReserva({ conejoId, reserva, urlMensaje }: { conejoId: string; reserva: MiReserva; urlMensaje: string }) {
   const [confirmando, setConfirmando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [ahora, setAhora] = useState(() => Date.now());
+
+  const enviado = !!reserva.enviadoEn;
+  const disponibleEn = enviado ? new Date(reserva.enviadoEn!).getTime() + ESPERA_REENVIO_MIN * 60_000 : 0;
+  const faltanMin = Math.min(ESPERA_REENVIO_MIN, Math.max(0, Math.ceil((disponibleEn - ahora) / 60_000)));
+
+  // Al cambiar el envío, el reloj parte desde ahora (la tarjeta pudo montarse antes)
+  useEffect(() => { setAhora(Date.now()); }, [reserva.enviadoEn]);
+
+  // Reloj solo mientras dura la espera del reenvío
+  useEffect(() => {
+    if (faltanMin <= 0) return;
+    const t = setInterval(() => setAhora(Date.now()), 15_000);
+    return () => clearInterval(t);
+  }, [faltanMin]);
 
   const cancelar = async () => {
     setCancelando(true);
@@ -253,31 +271,56 @@ function TuReserva({ conejoId, reserva, urlMensaje }: { conejoId: string; reserv
     }
   };
 
+  const abrirWhatsapp = () => { marcarEnviado(conejoId); setAhora(Date.now()); };
+
   return (
-    <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3">
-      <p className="text-sm text-amber-900">
-        <b>Lo apartaste tú</b> · código <b className="font-mono tracking-wider">{reserva.codigo}</b>
-        <span className="block text-xs text-amber-800">Apartado hasta las {horaCorta(reserva.expira)} · si ya nos escribiste, te responderemos pronto</span>
+    <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
+      <div>
+        <p className="text-sm font-bold">✅ Este conejito está apartado para ti</p>
+        <p className="text-xs text-amber-800">
+          Lo guardamos hasta las {horaCorta(reserva.expira)}. Tu código es{" "}
+          <b className="font-mono tracking-wider">{reserva.codigo}</b>.
+        </p>
+      </div>
+      <p className="text-xs text-amber-800">
+        {enviado
+          ? "Ya nos enviaste tu código por WhatsApp. Te responderemos por ahí para coordinar el abono y la entrega."
+          : "Falta un paso: envíanos tu código por WhatsApp para confirmar la reserva."}
       </p>
       {error && <p className="text-xs text-red-700" role="alert">{error}</p>}
+
       {confirmando ? (
-        <div className="flex gap-2">
-          <button type="button" onClick={() => setConfirmando(false)} disabled={cancelando} className="flex-1 rounded-xl border border-amber-300 bg-white py-2 text-sm font-semibold text-gray-700">
-            No
-          </button>
-          <button type="button" onClick={cancelar} disabled={cancelando} className="flex-[1.4] rounded-xl bg-red-500 py-2 text-sm font-bold text-white hover:bg-red-600 disabled:opacity-70">
-            {cancelando ? "Cancelando…" : "Sí, cancelar reserva"}
-          </button>
+        <div className="space-y-2">
+          <p className="text-xs font-semibold">¿Cancelar la reserva? El conejito quedará libre para otras personas.</p>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setConfirmando(false)} disabled={cancelando} className="flex-1 rounded-xl border border-amber-300 bg-white py-2 text-sm font-semibold text-gray-700">
+              No, mantener
+            </button>
+            <button type="button" onClick={cancelar} disabled={cancelando} className="flex-1 rounded-xl bg-red-500 py-2 text-sm font-bold text-white hover:bg-red-600 disabled:opacity-70">
+              {cancelando ? "Cancelando…" : "Sí, cancelar"}
+            </button>
+          </div>
         </div>
       ) : (
-        <div className="flex gap-2">
-          <a href={urlMensaje} target="_blank" rel="noopener noreferrer" className="flex flex-[1.4] items-center justify-center gap-1.5 rounded-xl bg-emerald-500 py-2 text-sm font-bold text-white hover:bg-emerald-600">
-            <FaWhatsapp /> Reenviar
-          </a>
-          <button type="button" onClick={() => setConfirmando(true)} className="flex-1 rounded-xl border border-amber-300 bg-white py-2 text-sm font-semibold text-gray-700 hover:bg-amber-100">
-            Cancelar
-          </button>
-        </div>
+        <>
+          {!enviado && (
+            <a href={urlMensaje} target="_blank" rel="noopener noreferrer" onClick={abrirWhatsapp} className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 py-2 text-sm font-bold text-white hover:bg-emerald-600">
+              <FaWhatsapp /> Enviar código por WhatsApp
+            </a>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs">
+            {enviado && (faltanMin > 0 ? (
+              <span className="text-amber-700/80">¿No se envió? Podrás abrir WhatsApp de nuevo en {faltanMin} min</span>
+            ) : (
+              <a href={urlMensaje} target="_blank" rel="noopener noreferrer" onClick={abrirWhatsapp} className="inline-flex items-center gap-1 font-semibold text-emerald-700 underline underline-offset-2">
+                <FaWhatsapp /> ¿No se envió? Abrir WhatsApp otra vez
+              </a>
+            ))}
+            <button type="button" onClick={() => setConfirmando(true)} className="ml-auto font-semibold text-gray-600 underline underline-offset-2 hover:text-red-600">
+              Cancelar reserva
+            </button>
+          </div>
+        </>
       )}
     </div>
   );
@@ -353,8 +396,9 @@ function ConfirmarReserva({ conejo, titulo, precio, disponible, politicaAbono, o
       if (!res.ok) throw new Error(json?.error || "No se pudo reservar. Intenta de nuevo.");
       try { localStorage.setItem(NOMBRE_GUARDADO, limpio); } catch { /* sin localStorage */ }
       const nueva = { codigo: json.codigo, nombre: limpio, expira: json.expira };
-      guardarMiReserva(conejo.id, nueva);
-      if (ventana && !ventana.closed) {
+      const abierta = !!ventana && !ventana.closed;
+      guardarMiReserva(conejo.id, abierta ? { ...nueva, enviadoEn: new Date().toISOString() } : nueva);
+      if (ventana && abierta) {
         // Listo: WhatsApp en la otra pestaña y el cliente vuelve al catálogo,
         // donde la tarjeta muestra su código para reenviar o cancelar.
         ventana.opener = null;
@@ -415,7 +459,7 @@ function ConfirmarReserva({ conejo, titulo, precio, disponible, politicaAbono, o
               href={urlWhatsapp(mensajeWhatsapp(reserva))}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={onCerrar}
+              onClick={() => { marcarEnviado(conejo.id); onCerrar(); }}
               className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-3.5 font-bold text-white hover:bg-emerald-600"
             >
               <FaWhatsapp className="text-lg" /> Enviar por WhatsApp

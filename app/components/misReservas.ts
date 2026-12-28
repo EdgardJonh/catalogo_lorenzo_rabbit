@@ -6,7 +6,8 @@
  */
 import { useEffect, useState } from "react";
 
-export type MiReserva = { codigo: string; nombre: string; expira: string };
+/** enviadoEn: última vez que se abrió WhatsApp con el código (ISO). */
+export type MiReserva = { codigo: string; nombre: string; expira: string; enviadoEn?: string };
 
 const CLAVE = "lorenzo-mis-reservas";
 const EVENTO = "lorenzo-mis-reservas";
@@ -37,6 +38,14 @@ export const EVENTO_RESERVADO = "lorenzo-conejo-reservado";
 export function guardarMiReserva(id: string, reserva: MiReserva) {
   escribir({ ...leerTodas(), [id]: reserva });
   window.dispatchEvent(new CustomEvent(EVENTO_RESERVADO, { detail: { id, disponibilidad: "Reservado", reservadoHasta: reserva.expira } }));
+}
+
+/** Anota que el cliente abrió WhatsApp con su código (limita los reenvíos). */
+export function marcarEnviado(id: string) {
+  const todas = leerTodas();
+  if (!todas[id]) return;
+  todas[id] = { ...todas[id], enviadoEn: new Date().toISOString() };
+  escribir(todas);
 }
 
 export function quitarMiReserva(id: string) {
