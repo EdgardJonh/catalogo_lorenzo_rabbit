@@ -92,7 +92,7 @@ export function fechaConDia(iso: string): string | null {
   if (!larga) return null;
   const [y, m, d] = iso.split("-").map(Number);
   const dia = DIAS_SEMANA[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-  return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} ${larga}`;
+  return `${dia.charAt(0).toUpperCase()}${dia.slice(1)} ${larga} de ${y}`;
 }
 
 const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];

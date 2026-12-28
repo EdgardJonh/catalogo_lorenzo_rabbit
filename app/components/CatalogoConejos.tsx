@@ -171,7 +171,7 @@ export default function CatalogoConejos({ conejos: conejosIniciales, camadas = {
 
   return (
     <div className="min-h-screen bg-[#f7f4fc] text-gray-900">
-      <BienvenidaModal open={mostrarBienvenida} onClose={() => setMostrarBienvenida(false)} disponiblesPara={proximaCamada} politicaAbono={politicaAbono} />
+      <BienvenidaModal open={mostrarBienvenida} onClose={() => setMostrarBienvenida(false)} disponiblesPara={proximaCamada} hayDisponibles={disponibles > 0} politicaAbono={politicaAbono} />
 
       {/* ── Encabezado ── */}
       <header className="sticky top-0 z-40 border-b border-violet-100/80 bg-white/85 backdrop-blur-md">

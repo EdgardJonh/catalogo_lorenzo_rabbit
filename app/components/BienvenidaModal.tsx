@@ -10,13 +10,15 @@ interface BienvenidaModalProps {
   /** Si se pasa, el padre controla la apertura manualmente (botón "¿Cómo reservar?"). */
   open?: boolean;
   onClose?: () => void;
-  /** Fecha en que habrá conejitos disponibles, ya formateada ("Sábado 16 de enero") */
+  /** Fecha en que habrá conejitos disponibles, ya formateada ("Sábado 16 de enero de 2027") */
   disponiblesPara?: string | null;
+  /** Si ya hay conejitos a la venta en el catálogo (para invitar a reservar) */
+  hayDisponibles?: boolean;
   /** Qué pasa con el abono si no se retira el conejito (se edita en Configuración del admin) */
   politicaAbono?: string | null;
 }
 
-export default function BienvenidaModal({ open, onClose, disponiblesPara, politicaAbono }: BienvenidaModalProps) {
+export default function BienvenidaModal({ open, onClose, disponiblesPara, hayDisponibles = false, politicaAbono }: BienvenidaModalProps) {
   const [visible, setVisible] = useState(false);
 
   // Auto-apertura solo la primera vez en esta sesión del navegador (misma pestaña hasta cerrarla)
@@ -91,7 +93,9 @@ export default function BienvenidaModal({ open, onClose, disponiblesPara, politi
               <div>
                 <p className="text-xs font-bold uppercase tracking-wide text-violet-800">Conejitos disponibles para:</p>
                 <p className="text-xl font-extrabold leading-tight">{disponiblesPara}</p>
-                <p className="mt-0.5 text-xs font-medium text-violet-900/80">¡Reserva el tuyo desde ya!</p>
+                <p className="mt-0.5 text-xs font-medium text-violet-900/80">
+                  {hayDisponibles ? "¡Reserva el tuyo desde ya!" : "Muy pronto los publicaremos en el catálogo."}
+                </p>
               </div>
             </div>
           )}
