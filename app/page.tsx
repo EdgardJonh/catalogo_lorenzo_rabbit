@@ -1,7 +1,7 @@
 import CatalogoConejos from "./components/CatalogoConejos";
 import WhatsappButton from "./components/WhatsappButton";
 import conejosData from "../public/data/conejos.json";
-import { getConejos, getFechaProximaCamada, getCamadas, type Camada } from "../lib/supabase";
+import { getConejos, getFechaProximaCamada, getCamadas, getPoliticaAbono, type Camada } from "../lib/supabase";
 import type { ConejoCatalogo } from "./components/catalogo";
 
 // Forzar renderizado dinámico (sin caché) para que siempre muestre datos frescos
@@ -24,14 +24,15 @@ export default async function Home() {
     conejos = conejosData as ConejoCatalogo[];
   }
 
-  const [fechaProximaCamada, camadas] = await Promise.all([
+  const [fechaProximaCamada, camadas, politicaAbono] = await Promise.all([
     getFechaProximaCamada(),
     usandoSupabase ? getCamadas(conejos) : Promise.resolve({} as Record<string, Camada>),
+    getPoliticaAbono(),
   ]);
 
   return (
     <>
-      <CatalogoConejos conejos={conejos} camadas={camadas} fechaProximaCamada={fechaProximaCamada} />
+      <CatalogoConejos conejos={conejos} camadas={camadas} fechaProximaCamada={fechaProximaCamada} politicaAbono={politicaAbono} />
       <WhatsappButton />
     </>
   );

@@ -12,9 +12,11 @@ interface BienvenidaModalProps {
   onClose?: () => void;
   /** Fecha en que habrá conejitos disponibles, ya formateada ("Sábado 16 de enero") */
   disponiblesPara?: string | null;
+  /** Qué pasa con el abono si no se retira el conejito (se edita en Configuración del admin) */
+  politicaAbono?: string | null;
 }
 
-export default function BienvenidaModal({ open, onClose, disponiblesPara }: BienvenidaModalProps) {
+export default function BienvenidaModal({ open, onClose, disponiblesPara, politicaAbono }: BienvenidaModalProps) {
   const [visible, setVisible] = useState(false);
 
   // Auto-apertura solo la primera vez en esta sesión del navegador (misma pestaña hasta cerrarla)
@@ -119,7 +121,7 @@ export default function BienvenidaModal({ open, onClose, disponiblesPara }: Bien
                   <FaWhatsapp className="text-green-400" /> Reserva por WhatsApp
                 </p>
                 <p className="text-gray-400 text-xs mt-0.5">
-                  Haz clic en <span className="text-white font-medium">Reservar</span> y te llevaremos directo a nuestro WhatsApp para coordinar todo.
+                  Haz clic en <span className="text-white font-medium">Reservar</span>, escribe tu nombre y lo apartamos para ti por 2 horas. Se abre nuestro WhatsApp con tu código de reserva.
                 </p>
               </div>
             </div>
@@ -130,8 +132,9 @@ export default function BienvenidaModal({ open, onClose, disponiblesPara }: Bien
               <div>
                 <p className="text-white text-sm font-semibold">Abona el 50 % para reservar</p>
                 <p className="text-gray-400 text-xs mt-0.5">
-                  Solicita nuestro número de cuenta por WhatsApp y transfiere la mitad del valor. El <span className="text-white font-medium">50 % restante</span> se paga el día de la entrega.
+                  Solicita nuestro número de cuenta por WhatsApp y transfiere la mitad del valor. Acordamos contigo la <span className="text-white font-medium">fecha de entrega</span> (el mismo día o cuando te acomode) y el <span className="text-white font-medium">50 % restante</span> se paga ese día.
                 </p>
+                {politicaAbono && <p className="mt-1.5 whitespace-pre-line text-xs text-orange-200">{politicaAbono}</p>}
               </div>
             </div>
 

@@ -329,6 +329,18 @@ export async function getCamadas(conejos: { idCruza?: string | null }[]): Promis
 }
 
 // Fecha de la próxima camada (YYYY-MM-DD) configurada desde el admin. null si no hay.
+/** Texto de la política del abono (Configuración del admin), o null si no se ha escrito. */
+export async function getPoliticaAbono(): Promise<string | null> {
+  const client = getSupabaseClient();
+  if (!client) return null;
+  const { data, error } = await client.from('configuracion').select('valor').eq('clave', 'politica_abono').maybeSingle();
+  if (error) {
+    console.error('Error fetching politica_abono:', error);
+    return null;
+  }
+  return data?.valor || null;
+}
+
 export async function getFechaProximaCamada(): Promise<string | null> {
   const client = getSupabaseClient();
   if (!client) return null;

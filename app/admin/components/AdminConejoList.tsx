@@ -223,7 +223,7 @@ export default function AdminConejoList({
 
   return (
     <>
-    <AdminReservas conejos={conejos} onCambiar={onToggleDisponibilidad} />
+    <AdminReservas conejos={conejos} onCambiar={onToggleDisponibilidad} onRecargar={onRefresh} />
     <Card>
       <CardHeader className="pb-4 space-y-3">
         <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center justify-between">

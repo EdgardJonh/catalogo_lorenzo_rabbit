@@ -7,7 +7,7 @@ import {
 
 export const runtime = 'nodejs';
 
-const CLAVES_PERMITIDAS = ['fecha_proxima_camada', CLAVE_HERO, CLAVE_POPUP];
+const CLAVES_PERMITIDAS = ['fecha_proxima_camada', 'politica_abono', CLAVE_HERO, CLAVE_POPUP];
 
 function getSupabaseClient() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -29,6 +29,12 @@ function prepararValor(clave: string, valor: unknown): { valor: string | null } 
       return { error: 'Fecha inválida (YYYY-MM-DD)' };
     }
     return { valor };
+  }
+
+  if (clave === 'politica_abono') {
+    if (typeof valor !== 'string') return { error: 'Texto inválido' };
+    const limpio = valor.trim().slice(0, 500);
+    return { valor: limpio || null };
   }
 
   // Contenido de la landing: se recibe como objeto/arreglo y se guarda como JSON limpio

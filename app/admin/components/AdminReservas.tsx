@@ -10,15 +10,10 @@ import { reservaVigente } from "@/app/components/catalogo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { CheckCircle2, Clock, Loader2, Undo2 } from "lucide-react";
+import { Clock, HandCoins, Loader2, Undo2 } from "lucide-react";
+import DialogoVenta, { type Dialogo } from "./DialogoVenta";
+import { COLUMNAS_RESERVA, type ReservaVenta } from "./ventas";
 
-interface Reserva {
-  conejo_id: string;
-  codigo: string;
-  nombre: string;
-  expira: string;
-  created_at: string;
-}
 
 const hora = (iso: string) =>
   new Date(iso).toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
@@ -46,30 +41,34 @@ export function EstadoBadge({ conejo, className }: { conejo: Conejo; className?:
 }
 
 export default function AdminReservas({
-  conejos, onCambiar,
+  conejos, onCambiar, onRecargar,
 }: {
   conejos: Conejo[];
   onCambiar: (id: string, disponibilidad: string) => Promise<void>;
+  onRecargar: () => Promise<void> | void;
 }) {
-  const [reservas, setReservas] = useState<Record<string, Reserva>>({});
+  const [reservas, setReservas] = useState<Record<string, ReservaVenta>>({});
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [ahora, setAhora] = useState(() => Date.now());
+  const [dialogo, setDialogo] = useState<Dialogo | null>(null);
 
-  const reservados = conejos.filter((c) => reservaVigente(c, ahora));
-  const firma = reservados.map((c) => `${c.id}:${c.reservadoHasta}`).join(",");
+  // Solo los apartados del catálogo que esperan abono (con vencimiento).
+  // Lo que ya tiene abono se sigue en la sección Entregas.
+  const reservados = conejos.filter((c) => reservaVigente(c, ahora) && c.reservadoHasta);
+  const firma = reservados.map((c) => `${c.id}|${c.reservadoHasta}`).join(",");
 
   // Datos del cliente (tabla privada "reservas", solo lectura para el admin)
   useEffect(() => {
-    const ids = firma ? firma.split(",").map((s) => s.split(":")[0]) : [];
+    const ids = firma ? firma.split(",").map((s) => s.split("|")[0]) : [];
     if (ids.length === 0) { setReservas({}); return; }
     createSupabaseBrowserClient()
       .from("reservas")
-      .select("conejo_id, codigo, nombre, expira, created_at")
+      .select(COLUMNAS_RESERVA)
       .in("conejo_id", ids)
       .eq("estado", "activa")
       .then(({ data, error }) => {
         if (error) { console.error("Error al cargar reservas:", error.message); return; }
-        setReservas(Object.fromEntries((data || []).map((r) => [r.conejo_id, r as Reserva])));
+        setReservas(Object.fromEntries(((data || []) as ReservaVenta[]).map((r) => [r.conejo_id, r])));
       });
   }, [firma]);
 
@@ -79,27 +78,26 @@ export default function AdminReservas({
     return () => clearInterval(t);
   }, []);
 
-  if (reservados.length === 0) return null;
+  if (reservados.length === 0 && !dialogo) return null;
 
-  const cambiar = async (id: string, disponibilidad: string) => {
+  const liberar = async (id: string) => {
     setOcupado(id);
-    try { await onCambiar(id, disponibilidad); } finally { setOcupado(null); }
+    try { await onCambiar(id, "Disponible"); } finally { setOcupado(null); }
   };
 
   return (
     <Card className="mb-4 border-amber-300 bg-amber-50/60 dark:border-amber-700 dark:bg-amber-950/20">
       <CardContent className="space-y-3 p-4">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Clock className="h-5 w-5 text-amber-600" />
           <h3 className="font-bold">
-            {reservados.length === 1 ? "1 conejito reservado" : `${reservados.length} conejitos reservados`}
+            {reservados.length === 1 ? "1 apartado esperando abono" : `${reservados.length} apartados esperando abono`}
           </h3>
-          <span className="text-xs text-muted-foreground">Confirma la venta cuando recibas el abono, o libéralo.</span>
+          <span className="text-xs text-muted-foreground">Registra el abono cuando lo recibas, o libéralo. Después se sigue en Entregas.</span>
         </div>
         <ul className="divide-y divide-amber-200 dark:divide-amber-900">
           {reservados.map((c) => {
             const r = reservas[c.id];
-            const manual = !c.reservadoHasta;
             return (
               <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-2.5">
                 <div className="min-w-0 flex-1">
@@ -114,28 +112,16 @@ export default function AdminReservas({
                         reservó a las {hora(r.created_at)} ·{" "}
                       </>
                     )}
-                    {manual ? (
-                      r ? "sin vencimiento" : "Reserva manual (no vence)"
-                    ) : (
-                      <>
-                        vence a las {hora(c.reservadoHasta!)}{" "}
-                        <span className="text-amber-700 dark:text-amber-400">({minutosRestantes(c.reservadoHasta!, ahora)} min)</span>
-                      </>
-                    )}
+                    vence a las {hora(c.reservadoHasta!)}{" "}
+                    <span className="text-amber-700 dark:text-amber-400">({minutosRestantes(c.reservadoHasta!, ahora)} min)</span>
                   </p>
                 </div>
                 <div className="flex gap-2">
-                  <Button size="sm" disabled={ocupado === c.id} onClick={() => cambiar(c.id, "no Disponible")} className="bg-emerald-600 text-white hover:bg-emerald-700">
-                    {ocupado === c.id ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <CheckCircle2 className="mr-1.5 h-4 w-4" />}
-                    Confirmar venta
+                  <Button size="sm" disabled={!r || ocupado === c.id} onClick={() => r && setDialogo({ tipo: "abonar", conejo: c, reserva: r })} className="bg-emerald-600 text-white hover:bg-emerald-700">
+                    <HandCoins className="mr-1.5 h-4 w-4" /> Registrar abono
                   </Button>
-                  {!manual && (
-                    <Button size="sm" variant="outline" disabled={ocupado === c.id} onClick={() => cambiar(c.id, "Reservado")} title="Mantenerlo reservado sin vencimiento mientras coordinan">
-                      <Clock className="mr-1.5 h-4 w-4" /> Sin vencimiento
-                    </Button>
-                  )}
-                  <Button size="sm" variant="outline" disabled={ocupado === c.id} onClick={() => cambiar(c.id, "Disponible")}>
-                    <Undo2 className="mr-1.5 h-4 w-4" /> Liberar
+                  <Button size="sm" variant="outline" disabled={ocupado === c.id} onClick={() => liberar(c.id)}>
+                    {ocupado === c.id ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : <Undo2 className="mr-1.5 h-4 w-4" />} Liberar
                   </Button>
                 </div>
               </li>
@@ -143,6 +129,7 @@ export default function AdminReservas({
           })}
         </ul>
       </CardContent>
+      <DialogoVenta dialogo={dialogo} onCerrar={() => setDialogo(null)} onListo={async () => { setDialogo(null); await onRecargar(); }} />
     </Card>
   );
 }

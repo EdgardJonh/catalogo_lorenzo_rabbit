@@ -50,20 +50,24 @@ export async function GET(req: Request) {
 const ESTADOS = ['Disponible', 'Reservado', 'no Disponible'];
 
 /**
- * Al cambiar la disponibilidad desde el admin se cierra el apartado en línea:
- * - "no Disponible" → la reserva activa queda confirmada (vendido)
- * - "Disponible"    → la reserva activa queda liberada
- * - "Reservado"     → reserva manual: sin vencimiento
+ * Al cambiar la disponibilidad desde la lista del admin se cierran las reservas abiertas:
+ * - "Disponible"    → apartado liberado; reserva con abono cancelada (el conejito vuelve a venta)
+ * - "no Disponible" → apartado confirmado; una reserva con abono sigue esperando su entrega
+ * - "Reservado"     → reserva manual: no cambia nada
+ * Las etapas abono → entrega se registran en /api/entregas.
  */
 async function cerrarReservas(supabase: ReturnType<typeof getSupabaseClient>, id: string, disponibilidad: string) {
   if (disponibilidad === 'Reservado') return;
-  const { error } = await supabase
-    .from('reservas')
-    .update({ estado: disponibilidad === 'no Disponible' ? 'confirmada' : 'liberada' })
-    .eq('conejo_id', id)
-    .eq('estado', 'activa');
-  // Si aún no se corre supabase/add_reservas.sql la tabla no existe: no bloquea el cambio
-  if (error) console.error('No se pudieron cerrar las reservas de', id, error.message);
+  const cambios = disponibilidad === 'Disponible'
+    ? [
+        supabase.from('reservas').update({ estado: 'liberada' }).eq('conejo_id', id).eq('estado', 'activa'),
+        supabase.from('reservas').update({ estado: 'cancelada', cancelado_en: new Date().toISOString() })
+          .eq('conejo_id', id).eq('estado', 'abonada'),
+      ]
+    : [supabase.from('reservas').update({ estado: 'confirmada' }).eq('conejo_id', id).eq('estado', 'activa')];
+  for (const { error } of await Promise.all(cambios)) {
+    if (error) console.error('No se pudieron cerrar las reservas de', id, error.message);
+  }
 }
 
 export async function POST(req: Request) {

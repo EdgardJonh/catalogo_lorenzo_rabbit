@@ -56,7 +56,7 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
   );
 }
 
-export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo; camada?: Camada }) {
+export default function ConejoCard({ conejo, camada, politicaAbono }: { conejo: ConejoCatalogo; camada?: Camada; politicaAbono?: string | null }) {
   const [galeriaAbierta, setGaleriaAbierta] = useState(false);
   const [reservaAbierta, setReservaAbierta] = useState(false);
   const [progenitorAbierto, setProgenitorAbierto] = useState<Progenitor | null>(null);
@@ -223,7 +223,7 @@ export default function ConejoCard({ conejo, camada }: { conejo: ConejoCatalogo;
       )}
       {reservaAbierta && (
         <ConfirmarReserva
-          conejo={conejo} titulo={titulo} precio={precio} disponible={disponible}
+          conejo={conejo} titulo={titulo} precio={precio} disponible={disponible} politicaAbono={politicaAbono}
           onCerrar={() => setReservaAbierta(false)} mensajeWhatsapp={mensajeWhatsapp}
         />
       )}
@@ -288,8 +288,8 @@ function TuReserva({ conejoId, reserva, urlMensaje }: { conejoId: string; reserv
  * atómica: si varias personas confirman a la vez, solo una la obtiene y el
  * resto ve que ya fue reservado.
  */
-function ConfirmarReserva({ conejo, titulo, precio, disponible, onCerrar, mensajeWhatsapp }: {
-  conejo: ConejoCatalogo; titulo: string; precio: number; disponible: boolean;
+function ConfirmarReserva({ conejo, titulo, precio, disponible, politicaAbono, onCerrar, mensajeWhatsapp }: {
+  conejo: ConejoCatalogo; titulo: string; precio: number; disponible: boolean; politicaAbono?: string | null;
   onCerrar: () => void; mensajeWhatsapp: (r: Reserva) => string;
 }) {
   const [nombre, setNombre] = useState("");
@@ -456,8 +456,9 @@ function ConfirmarReserva({ conejo, titulo, precio, disponible, onCerrar, mensaj
               </label>
               {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
               <p className="pt-1 text-xs leading-relaxed text-gray-500">
-                Lo apartamos para ti por {horas} y se abre WhatsApp con tu código de reserva. El 50 % restante se paga el día de la entrega.
+                Lo apartamos para ti por {horas} y se abre WhatsApp con tu código de reserva. Acordamos la fecha de entrega y el 50 % restante se paga ese día.
               </p>
+              {politicaAbono && <p className="whitespace-pre-line text-xs leading-relaxed text-gray-500">{politicaAbono}</p>}
             </div>
             <div className="flex gap-2 p-5 pt-0">
               <button type="button" onClick={onCerrar} className="flex-1 rounded-2xl border border-gray-200 py-3 font-semibold text-gray-700 hover:bg-gray-50">

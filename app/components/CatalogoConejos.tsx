@@ -15,6 +15,7 @@ interface CatalogoConejosProps {
   conejos: ConejoCatalogo[];
   camadas?: Record<string, Camada>;
   fechaProximaCamada?: string | null;
+  politicaAbono?: string | null;
 }
 
 const MENSAJE_GENERAL = "Hola, quiero información sobre los conejos disponibles.";
@@ -100,7 +101,7 @@ function useConejosEnVivo(iniciales: ConejoCatalogo[]) {
   return conejos;
 }
 
-export default function CatalogoConejos({ conejos: conejosIniciales, camadas = {}, fechaProximaCamada }: CatalogoConejosProps) {
+export default function CatalogoConejos({ conejos: conejosIniciales, camadas = {}, fechaProximaCamada, politicaAbono }: CatalogoConejosProps) {
   const conejos = useConejosEnVivo(conejosIniciales);
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_INICIALES);
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
@@ -170,7 +171,7 @@ export default function CatalogoConejos({ conejos: conejosIniciales, camadas = {
 
   return (
     <div className="min-h-screen bg-[#f7f4fc] text-gray-900">
-      <BienvenidaModal open={mostrarBienvenida} onClose={() => setMostrarBienvenida(false)} disponiblesPara={proximaCamada} />
+      <BienvenidaModal open={mostrarBienvenida} onClose={() => setMostrarBienvenida(false)} disponiblesPara={proximaCamada} politicaAbono={politicaAbono} />
 
       {/* ── Encabezado ── */}
       <header className="sticky top-0 z-40 border-b border-violet-100/80 bg-white/85 backdrop-blur-md">
@@ -345,7 +346,7 @@ export default function CatalogoConejos({ conejos: conejosIniciales, camadas = {
                         </div>
                         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                           {g.lista.map(c => (
-                            <ConejoCard key={c.id} conejo={c} camada={c.idCruza ? camadas[c.idCruza] : undefined} />
+                            <ConejoCard key={c.id} conejo={c} camada={c.idCruza ? camadas[c.idCruza] : undefined} politicaAbono={politicaAbono} />
                           ))}
                         </div>
                       </div>
